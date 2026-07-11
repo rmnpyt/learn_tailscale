@@ -1,0 +1,123 @@
+# Docker + Tailscale
+
+The standard way to use Tailscale with Docker is the **sidecar pattern**: one container runs Tailscale, and other containers share its network stack.
+
+## The Sidecar Pattern
+
+<DockerSidecarDiagram />
+
+```yaml
+version: "3.8"
+services:
+  tailscale:
+    image: tailscale/tailscale:latest
+    hostname: my-container
+    environment:
+      - TS_AUTHKEY=tskey-auth-xxxxx
+      - TS_EXTRA_ARGS=--advertise-routes=172.17.0.0/16
+      - TS_STATE_DIR=/var/lib/tailscale
+      - TS_USERSPACE=false
+    volumes:
+      - tailscale-state:/var/lib/tailscale
+      - /dev/net/tun:/dev/net/tun
+    cap_add:
+      - NET_ADMIN
+      - NET_RAW
+    restart: unless-stopped
+
+  web-app:
+    image: nginx:alpine
+    network_mode: service:tailscale
+    depends_on:
+      - tailscale
+
+  db:
+    image: postgres:16
+    network_mode: service:tailscale
+    environment:
+      POSTGRES_PASSWORD: secret
+    depends_on:
+      - tailscale
+
+volumes:
+  tailscale-state:
+```
+
+Now `web-app` is accessible at `http://my-container.tailnet-name.ts.net:80` and `db` at `postgresql://my-container.tailnet-name.ts.net:5432`.
+
+## Docker Run Example
+
+```bash
+# Run the Tailscale sidecar
+docker run -d \
+  --name tailscale \
+  --hostname my-app \
+  -e TS_AUTHKEY=tskey-auth-xxxxx \
+  -e TS_STATE_DIR=/var/lib/tailscale \
+  -v tailscale-state:/var/lib/tailscale \
+  -v /dev/net/tun:/dev/net/tun \
+  --cap-add NET_ADMIN \
+  --cap-add NET_RAW \
+  --restart unless-stopped \
+  tailscale/tailscale:latest
+
+# Run your app sharing Tailscale's network
+docker run -d \
+  --name nginx \
+  --network container:tailscale \
+  nginx:alpine
+```
+
+## Subnet Router Inside Docker
+
+You can even run a subnet router inside Docker:
+
+```bash
+docker run -d \
+  --name tailscale-subnet-router \
+  --hostname subnet-router \
+  -e TS_AUTHKEY=tskey-auth-xxxxx \
+  -e TS_EXTRA_ARGS="--advertise-routes=172.17.0.0/16 --accept-routes" \
+  -e TS_STATE_DIR=/var/lib/tailscale \
+  -e TS_USERSPACE=false \
+  -v tailscale-state:/var/lib/tailscale \
+  -v /dev/net/tun:/dev/net/tun \
+  --network host \
+  --cap-add NET_ADMIN \
+  --cap-add NET_RAW \
+  --restart unless-stopped \
+  tailscale/tailscale:latest
+```
+
+<div class="warning">
+<strong>--network host</strong> is necessary for the container to access your LAN. Without it, the container is isolated on Docker's bridge network.
+</div>
+
+<Quiz
+  phaseId="phase-5"
+  chapterSlug="docker-tailscale"
+  questions={[
+    {
+      question: "What pattern is used to integrate Tailscale with Docker?",
+      options: [
+        "Tailscale runs as a standalone VM",
+        "The sidecar pattern — Tailscale container + app containers share a network",
+        "Tailscale is installed on the Docker host only",
+        "Each container runs its own Tailscale instance"
+      ],
+      correct: 1,
+      explanation: "The sidecar pattern runs one Tailscale container, and other containers share its network via network_mode: service:tailscale."
+    },
+    {
+      question: "Why might you need --network host for a Docker subnet router?",
+      options: [
+        "It improves performance",
+        "Without it, the container can't reach the physical LAN",
+        "It's required for Tailscale to work in Docker",
+        "It enables DNS resolution"
+      ],
+      correct: 1,
+      explanation: "Without --network host, the container is isolated on Docker's bridge network and can't access LAN devices."
+    }
+  ]}
+/>

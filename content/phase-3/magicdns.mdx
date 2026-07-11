@@ -1,0 +1,94 @@
+# MagicDNS
+
+MagicDNS automatically assigns DNS names to every device in your tailnet. No more memorizing `100.x.x.x` addresses.
+
+## How It Works
+
+Each node gets a DNS name in the format:
+
+```
+<hostname>.<tailnet-name>.ts.net
+
+Example:
+  node-a.your-tailnet.ts.net → 100.0.0.1
+  nas-server.your-tailnet.ts.net → 100.0.0.5
+```
+
+### Enable MagicDNS
+
+```bash
+# Ensure you have --accept-dns enabled
+tailscale set --accept-dns=true
+
+# Enable in admin console: DNS → MagicDNS → Enable
+```
+
+Once enabled:
+
+```bash
+# These are equivalent:
+ping node-a
+ping node-a.your-tailnet.ts.net
+```
+
+## Short Names
+
+MagicDNS automatically adds your tailnet name as a **search domain**, so short names work:
+
+```
+Configured search domains: [your-tailnet.ts.net]
+
+ping my-server
+  → Tries: my-server.your-tailnet.ts.net → 100.0.0.1 ✅
+```
+
+## Full Domain vs. Short Name
+
+| Format | Works for | Example |
+|---|---|---|
+| `node-a` | Devices in your own tailnet | `ssh node-a` |
+| `node-a.tailnet-name.ts.net` | Any tailnet (including shared nodes) | `ssh node-a.other-tailnet.ts.net` |
+
+## Find Your Tailnet's DNS Name
+
+```bash
+tailscale status --json | grep "Domain"
+# Or check in admin console → DNS
+```
+
+## Custom Nicknames
+
+In the admin console (Machines → Edit route settings), you can set a **nickname** that overrides the hostname for MagicDNS. Useful for machines with ugly or generic hostnames.
+
+<div class="key-insight">
+MagicDNS is one of Tailscale's most underrated features. Once you're used to <code>ping node-a</code> instead of <code>ping 100.0.0.1</code>, you'll never go back.
+</div>
+
+<Quiz
+  phaseId="phase-3"
+  chapterSlug="magicdns"
+  questions={[
+    {
+      question: "What DNS name format does MagicDNS use?",
+      options: [
+        "hostname.local",
+        "hostname.tailnet-name.ts.net",
+        "hostname.tailscale.com",
+        "tailscale.hostname.io"
+      ],
+      correct: 1,
+      explanation: "Format is hostname.tailnet-name.ts.net (e.g., node-a.your-tailnet.ts.net)."
+    },
+    {
+      question: "Why do short names (like 'ping node-a') work with MagicDNS?",
+      options: [
+        "Tailscale broadcasts on the local network",
+        "The tailnet name is added as a search domain",
+        "Short names are manually configured",
+        "Tailscale uses mDNS"
+      ],
+      correct: 1,
+      explanation: "MagicDNS automatically adds your tailnet name as a search domain, so unqualified names resolve correctly."
+    }
+  ]}
+/>

@@ -1,0 +1,109 @@
+# Common Problems & Solutions
+
+Most Tailscale issues fall into a few common categories. Here's how to diagnose and fix each one.
+
+## Can ping Tailscale IP but not LAN devices
+
+This is the most common issue with subnet routing.
+
+```
+Checklist:
+  [ ] IP forwarding enabled on subnet router?
+      cat /proc/sys/net/ipv4/ip_forward → must be 1
+  [ ] Routes approved in admin console?
+      tailscale debug routes → look for "approved: true"
+  [ ] Client has --accept-routes?
+      tailscale status → check if node accepts routes
+  [ ] Firewall allowing forwarding? (ufw, firewalld, iptables)
+      iptables -L FORWARD -n -v
+  [ ] Subnet router can reach the LAN device? (without Tailscale)
+      ping 192.168.1.50 from the subnet router
+```
+
+## DNS not resolving short names
+
+```
+Checklist:
+  [ ] MagicDNS enabled? admin console → DNS
+  [ ] Client has --accept-dns?
+      tailscale set --accept-dns=true
+  [ ] DNS proxy running?
+      ss -tuln | grep :53 (Linux)
+  [ ] Tailscale tailnet name correct?
+      tailscale status --json | grep Domain
+  [ ] Using correct tools? (not nslookup on Windows/macOS)
+```
+
+## DNS resolves to 100.x.x.x when I want LAN IP
+
+This is expected if you don't have split DNS configured:
+
+```
+Fix:
+  1. Add split DNS in admin console:
+     Domain: home.lab → Nameserver: 192.168.1.1
+  2. Ensure subnet routing allows reaching 192.168.1.1
+```
+
+## High latency between nodes
+
+```
+tailscale ping shows "via DERP" instead of "via <IP>"
+
+Cause: Direct UDP connection failed (symmetric NAT, firewall block)
+Fix:
+  - Ensure UDP port 41641 is not blocked on both sides
+  - Check if one node is behind a restrictive corporate firewall
+  - As last resort, deploy your own DERP server closer to both nodes
+```
+
+## Connection drops after key expiry
+
+```
+tailscale status shows the node but it's unreachable
+
+Fix:
+  - Re-authenticate the node: tailscale up
+  - Or disable key expiry on servers:
+    admin console → Machine → Disable key expiry
+```
+
+## Quick Reference
+
+| Symptom | Likely Cause | Fix |
+|---|---|---|
+| Can ping Tailscale IP but not LAN IP | Subnet routes not approved | Approve routes in admin console |
+| Can't reach subnet from one node but can from another | Node missing `--accept-routes` | `tailscale set --accept-routes=true` |
+| DNS name resolves to 100.x.x.x instead of LAN IP | No split DNS configured | Add split DNS in admin console |
+| High latency between nodes | Traffic going through DERP relay | Check UDP port 41641, firewall |
+| Overlapping subnets | Two locations with same private range | Renumber one side or use 4via6 |
+| Tailscale SSH "permission denied" | Wrong ACL or SSH key | Check ACL for SSH rule |
+
+<Quiz
+  phaseId="phase-6"
+  chapterSlug="common-problems"
+  questions={[
+    {
+      question: "What's the first thing to check when you can ping a Tailscale IP but not a LAN device?",
+      options: [
+        "Internet connection",
+        "IP forwarding is enabled on the subnet router",
+        "Tailscale version",
+        "DNS configuration"
+      ],
+      correct: 1,
+      explanation: "IP forwarding (net.ipv4.ip_forward) is the most common cause of subnet routing failures."
+    },
+    {
+      question: "What does 'via DERP' in tailscale ping output indicate?",
+      options: [
+        "The connection is direct",
+        "Direct UDP connection failed — traffic is relayed",
+        "The node is offline",
+        "DNS resolution is failing"
+      ],
+      correct: 1,
+      explanation: "'via DERP' means direct UDP failed and traffic is being relayed through a DERP server."
+    }
+  ]}
+/>

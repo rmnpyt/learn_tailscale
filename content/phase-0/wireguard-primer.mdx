@@ -1,0 +1,124 @@
+# WireGuard Primer
+
+Tailscale is built on WireGuard. Understanding WireGuard's key concepts is essential to understanding subnet routing, ACLs, and many other Tailscale features.
+
+## What Is WireGuard?
+
+WireGuard is a **modern VPN protocol** that's part of the Linux kernel (and available on all platforms). It's simpler, faster, and more secure than older protocols like OpenVPN or IPsec.
+
+## Core Concepts
+
+### Interfaces and Peers
+
+A WireGuard configuration has:
+
+- One **interface** (the virtual network adapter)
+- Zero or more **peers** (other devices you want to talk to)
+
+```
+Interface: tailscale0
+  Private Key: (secret — never shared)
+  Listen Port: 51820
+
+Peers:
+  Peer A:
+    Public Key: xTIB...oQ==
+    Endpoint: 203.0.113.5:51820
+    AllowedIPs: 100.64.0.1/32
+
+  Peer B:
+    Public Key: 9jKH...pA==
+    Endpoint: 198.51.100.2:51820
+    AllowedIPs: 100.64.0.2/32
+```
+
+### AllowedIPs — The Most Important Field
+
+`AllowedIPs` serves **two purposes simultaneously**:
+
+1. **Outbound routing:** Only traffic destined for these IPs is sent through the tunnel to this peer
+2. **Inbound filter:** Only traffic from these source IPs is accepted from this peer
+
+This is the mechanism behind subnet routing. When you advertise a route like `192.168.1.0/24`, Tailscale adds it to the advertising node's `AllowedIPs` list.
+
+```
+Before (no subnet routes):
+  Peer node-a:
+    AllowedIPs: 100.0.0.1/32
+
+After (subnet route approved):
+  Peer node-a:
+    AllowedIPs: 100.0.0.1/32, 192.168.1.0/24
+```
+
+## How Encryption Works
+
+WireGuard uses:
+
+- **Curve25519** for key exchange (same as X25519)
+- **ChaCha20** for symmetric encryption
+- **Poly1305** for authentication
+
+```
+Each node has a key pair:
+  Private key: Never leaves the device (stored in /var/lib/tailscale/)
+  Public key: Shared with peers (distributed by Tailscale coordination server)
+
+When Node A sends to Node B:
+  1. Derive shared secret using A's private key + B's public key
+  2. Encrypt packet with ChaCha20 using the shared secret
+  3. B receives and decrypts using the same shared secret
+```
+
+## Inspecting WireGuard on Your Machine
+
+```bash
+# See all peers, their endpoints, allowed IPs, and transfer stats
+wg show tailscale0
+
+# Just the allowed IPs (routing table)
+wg show tailscale0 allowed-ips
+
+# Transfer statistics
+wg show tailscale0 transfer
+```
+
+## What Tailscale Adds on Top
+
+| Feature | WireGuard Alone | With Tailscale |
+|---|---|---|
+| Key distribution | Manual (copy config files) | Automatic (coordination server) |
+| Peer discovery | Manual (enter IP:port) | Automatic (NAT traversal) |
+| NAT traversal | Not built-in | STUN/ICE/relay |
+| Routing | Static config | Dynamic (ACLs, subnet routes) |
+
+Tailscale automates everything you'd otherwise have to configure manually in WireGuard. But the underlying mechanism is still WireGuard — and `AllowedIPs` is still how routing works.
+
+<Quiz
+  phaseId="phase-0"
+  chapterSlug="wireguard-primer"
+  questions={[
+    {
+      question: "What are the TWO functions of AllowedIPs in WireGuard?",
+      options: [
+        "Routing and compression",
+        "Outbound routing and inbound packet filtering",
+        "Encryption and authentication",
+        "DNS resolution and connection tracking"
+      ],
+      correct: 1,
+      explanation: "AllowedIPs determines both which traffic to send through the tunnel (outbound routing) and which source IPs to accept (inbound filtering)."
+    },
+    {
+      question: "What does Tailscale add that WireGuard alone doesn't provide?",
+      options: [
+        "Encryption",
+        "Automatic peer discovery and NAT traversal",
+        "UDP transport",
+        "Cryptographic key exchange"
+      ],
+      correct: 1,
+      explanation: "WireGuard handles encryption and key exchange beautifully, but you have to configure peers manually. Tailscale adds automatic discovery, NAT traversal, and routing."
+    }
+  ]}
+/>

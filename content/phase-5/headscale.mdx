@@ -1,0 +1,86 @@
+# Headscale (Self-Hosted Control Server)
+
+[Headscale](https://github.com/juanfont/headscale) is an open-source implementation of the Tailscale control server. It lets you run your own coordination server instead of using Tailscale's cloud infrastructure.
+
+## When to Use Headscale
+
+| Scenario | Use Headscale? |
+|---|---|
+| **Air-gapped network** — No internet access | ✅ Yes |
+| **Compliance** — Data must never leave your infrastructure | ✅ Yes |
+| **Full control** — You want to manage every component | ✅ Yes |
+| **Learning** — Understand the control plane protocol | ✅ Yes |
+| **Convenience** — You want MagicDNS, Funnel, DERP relays | ❌ No (use Tailscale cloud) |
+| **Support** — You want Tailscale team support | ❌ No |
+
+## Quick Setup
+
+### Docker Compose
+
+```yaml
+services:
+  headscale:
+    image: headscale/headscale:latest
+    container_name: headscale
+    volumes:
+      - ./headscale-config:/etc/headscale
+      - headscale-data:/var/lib/headscale
+    ports:
+      - "8080:8080"
+      - "3478:3478/udp"
+    command: headscale serve
+    restart: unless-stopped
+
+volumes:
+  headscale-data:
+```
+
+### Connecting a Client
+
+```bash
+# On any Tailscale client, point to your Headscale server:
+sudo tailscale up --login-server=https://headscale.yourdomain.com
+```
+
+## What You Lose
+
+| Feature | With Tailscale Cloud | With Headscale |
+|---|---|---|
+| MagicDNS | ✅ | Manual setup |
+| Funnel | ✅ | ❌ |
+| Global DERP relays | ✅ | Must run your own |
+| Admin console UI | ✅ | Built-in but limited |
+| Support | ✅ | Community only |
+
+## Recommendation
+
+Start with Tailscale's cloud service. It's free for personal use and handles all the infrastructure. Only consider Headscale if you have a specific requirement like air-gapped deployment or compliance.
+
+<Quiz
+  phaseId="phase-5"
+  chapterSlug="headscale"
+  questions={[
+    {
+      question: "What is Headscale?",
+      options: [
+        "A Tailscale load balancer",
+        "An open-source implementation of the Tailscale control server",
+        "A DERP relay server",
+        "A Tailscale monitoring tool"
+      ],
+      correct: 1,
+      explanation: "Headscale is an open-source implementation of the Tailscale coordination server. It lets you self-host the control plane."
+    },
+    {
+      question: "When should you use Headscale instead of Tailscale Cloud?",
+      options: [
+        "Always — it's better in every way",
+        "When you need air-gapped or compliance-controlled deployment",
+        "When you need MagicDNS",
+        "When you need Funnel"
+      ],
+      correct: 1,
+      explanation: "Headscale is for air-gapped networks, compliance requirements, or when you need full control. For most users, Tailscale Cloud is simpler."
+    }
+  ]}
+/>

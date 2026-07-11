@@ -1,0 +1,97 @@
+# Debugging DNS
+
+DNS problems can be subtle. Here's your toolkit for diagnosing them.
+
+## Essential Commands
+
+```bash
+# View current DNS configuration
+tailscale dns status
+
+# Resolve a hostname through Tailscale's DNS
+tailscale dns query my-server
+tailscale dns query my-server.your-tailnet.ts.net
+
+# Linux — use dig
+dig my-server.your-tailnet.ts.net
+dig my-server +short                    # Short name with search domain
+dig @192.168.1.1 my-nas.home.lab        # Bypass Tailscale, query LAN DNS
+```
+
+## Platform-Specific Tools
+
+### Windows
+
+```bash
+# Use Resolve-DnsName (DO NOT use nslookup!)
+Resolve-DnsName -Name my-server
+```
+
+<div class="warning">
+<strong>Why not nslookup on Windows?</strong> Tailscale uses NRPT (Name Resolution Policy Table) rules to implement split DNS. <code>nslookup</code> sends queries directly to a DNS server and ignores NRPT. <code>Resolve-DnsName</code> properly respects NRPT and returns correct split DNS results.
+</div>
+
+### macOS
+
+```bash
+dscacheutil -q host -a name my-server
+```
+
+## Common DNS Issues
+
+### DNS resolves to 100.x.x.x when I want LAN IP
+
+```
+This is expected if you don't have split DNS configured.
+Fix:
+  1. Add split DNS in admin console:
+     Domain: home.lab → Nameserver: 192.168.1.1
+  2. Ensure subnet routing allows reaching 192.168.1.1
+```
+
+### Short names not resolving
+
+```
+Checklist:
+  [ ] MagicDNS enabled?
+  [ ] Client has --accept-dns?
+  [ ] DNS proxy running? (ss -tuln | grep :53 on Linux)
+  [ ] Tailscale tailnet name correct?
+  [ ] Using correct tools? (not nslookup on Windows/macOS)
+```
+
+### Exit node breaks local DNS
+
+```
+Checklist:
+  [ ] Configure nameserver to work with exit node (admin console → DNS)
+```
+
+<Quiz
+  phaseId="phase-3"
+  chapterSlug="debugging-dns"
+  questions={[
+    {
+      question: "Which DNS tool should you avoid on Windows and why?",
+      options: [
+        "Resolve-DnsName — it's slow",
+        "nslookup — it bypasses Tailscale's NRPT rules",
+        "dig — it's not available on Windows",
+        "ping — it doesn't resolve DNS"
+      ],
+      correct: 1,
+      explanation: "nslookup sends queries directly to a DNS server and ignores NRPT rules. Use Resolve-DnsName instead."
+    },
+    {
+      question: "What's the first thing to check when DNS resolves to a Tailscale IP instead of a LAN IP?",
+      options: [
+        "Is MagicDNS enabled?",
+        "Is split DNS configured for the domain?",
+        "Is the client on the same LAN?",
+        "Is the subnet router online?"
+      ],
+      correct: 1,
+      explanation: "If you want LAN IPs, you need split DNS configured for your internal domain."
+    }
+  ]}
+/>

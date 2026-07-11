@@ -1,0 +1,19 @@
+version: "3.8"
+
+services:
+  website:
+    build: .
+    container_name: tailscale-learn
+    restart: unless-stopped
+    networks:
+      - traefik_default
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.tailscale-learn.rule=Host(`${SITE_DOMAIN}`)"
+      - "traefik.http.routers.tailscale-learn.tls=true"
+      - "traefik.http.routers.tailscale-learn.tls.certresolver=letsencrypt"
+      - "traefik.http.services.tailscale-learn.loadbalancer.server.port=80"
+
+networks:
+  traefik_default:
+    external: true

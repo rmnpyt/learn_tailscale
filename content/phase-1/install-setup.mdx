@@ -1,0 +1,108 @@
+# Install & Authentication
+
+The `tailscale up` command is the most important command you'll run. Let's dive deep into what actually happens.
+
+## Installation
+
+```bash
+# Linux (all major distributions)
+curl -fsSL https://tailscale.com/install.sh | sh
+
+# macOS
+brew install tailscale
+
+# Windows
+# Download from https://tailscale.com/download
+```
+
+## What `tailscale up` Actually Does
+
+Running `tailscale up` triggers a precise sequence:
+
+### Step 1: Key Generation
+
+Tailscale generates a Curve25519 key pair (WireGuard) and stores it in the state directory (`/var/lib/tailscale/` on Linux).
+
+```bash
+# Find your Tailscale state
+ls /var/lib/tailscale/
+# tailscaled.state  (contains keys)
+```
+
+### Step 2: Node Registration
+
+The client contacts the coordination server at `https://controlplane.tailscale.com` and presents:
+- Its public key
+- Its hostname
+- Requested features (advertised routes, exit node, SSH)
+
+### Step 3: Authentication
+
+The coordination server returns a URL like `https://login.tailscale.com/a/12345`.
+
+```bash
+# For headless servers, use --qr to show a QR code
+sudo tailscale up --qr
+```
+
+Visit the URL (or scan the QR code) to authenticate with your identity provider (Google, Microsoft, GitHub, or Tailscale accounts).
+
+### Step 4: Policy Distribution
+
+Once authenticated, the coordination server sends the node:
+- Its assigned Tailscale IP address
+- The public keys and endpoints of all other nodes
+- The tailnet policy file (ACLs/grants)
+- DNS configuration
+
+### Step 5: WireGuard Configuration
+
+Tailscale's userspace daemon configures the local WireGuard interface (`tailscale0`) with all peer information.
+
+### Step 6: Connection Establishment
+
+The daemon begins NAT traversal for each peer. Direct connections are established when possible; DERP relay routes are used as fallback.
+
+## Common Setup Patterns
+
+```bash
+# Standard desktop/laptop
+sudo tailscale up
+
+# Server with SSH
+sudo tailscale up --ssh
+
+# Subnet router
+sudo tailscale up --advertise-routes=192.168.1.0/24
+
+# Automated deployment
+sudo tailscale up --authkey=tskey-auth-xxxxx
+```
+
+<CodeBlock
+  code={`# Verify everything worked
+tailscale status           # Should show your node online
+tailscale ip -4            # Your Tailscale IP
+tailscale ping 100.x.x.x   # Test connectivity to another node`}
+  language="bash"
+  title="verification"
+/>
+
+<Quiz
+  phaseId="phase-1"
+  chapterSlug="install-setup"
+  questions={[
+    {
+      question: "What happens during Step 1 of 'tailscale up'?",
+      options: ["DNS configuration", "WireGuard key generation", "ACL policy download", "DERP relay connection"],
+      correct: 1,
+      explanation: "The first step is generating a WireGuard key pair (Curve25519) stored in the state directory."
+    },
+    {
+      question: "Can the coordination server see your traffic after authentication?",
+      options: ["Yes, it monitors all traffic", "No, it steps out of the data path", "Only for the first 5 minutes", "Only if you enable telemetry"],
+      correct: 1,
+      explanation: "The coordination server only distributes configuration. All traffic flows directly between nodes."
+    }
+  ]}
+/>

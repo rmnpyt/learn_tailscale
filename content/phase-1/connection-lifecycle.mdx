@@ -1,0 +1,78 @@
+# The Connection Lifecycle
+
+When Node A sends a packet to Node B, a precise sequence of events unfolds. Understanding this sequence will make everything else — subnet routing, exit nodes, DERP relays — click into place.
+
+## Step by Step
+
+<ConnectionLifecycleDiagram />
+
+### 1. Packet Hits the Routing Table
+
+Your application sends a packet destined for `100.0.0.2`. The kernel looks up the destination in the routing table and finds a match for `100.64.0.0/10 dev tailscale0` — the packet is going through the WireGuard interface.
+
+### 2. WireGuard Encrypts
+
+WireGuard takes the packet and encrypts it using the session key derived from Node A's private key and Node B's public key (X25519 + Noise protocol).
+
+```
+Original packet:
+  Source: 100.0.0.1:40000
+  Dest:   100.0.0.2:80
+  Payload: HTTP GET /
+
+After WireGuard encryption:
+  UDP packet to Node B's endpoint
+  Encrypted contents (nobody but Node B can read it)
+```
+
+### 3. NAT Traversal
+
+Tailscale's userspace process continuously runs STUN queries to discover each node's current public IP:port. It knows where Node B is reachable right now.
+
+### 4. Send the Packet
+
+The encrypted UDP packet is sent to Node B's endpoint (public IP:port). If this succeeds, the path is direct.
+
+### 5. Fallback to DERP (if needed)
+
+If the direct send fails (symmetric NAT, firewall blocking UDP), the packet is sent through the lowest-latency DERP relay. The relay forwards the encrypted packet — it cannot decrypt it.
+
+### 6. Node B Receives
+
+Node B's WireGuard decrypts the packet, checks that the source IP matches an allowed peer, and delivers it to the local application.
+
+## How to Check the Path
+
+```bash
+# Direct connection (best)
+tailscale ping 100.x.x.x
+# → "via 100.x.x.x in 3ms via eth0"
+
+# Relayed connection (acceptable)
+tailscale ping 100.x.x.x
+# → "via DERP ord in 43ms via eth0"
+```
+
+If you see "via DERP", it means direct UDP failed. This is common on:
+- Corporate networks with strict outbound filtering
+- Hotel/airport Wi-Fi
+- Some mobile networks
+
+<Quiz
+  phaseId="phase-1"
+  chapterSlug="connection-lifecycle"
+  questions={[
+    {
+      question: "What happens first when Node A sends a packet to Node B?",
+      options: ["NAT traversal", "WireGuard encryption", "Kernel routing table lookup", "DERP relay fallback"],
+      correct: 2,
+      explanation: "The kernel routing table is checked first to determine which interface the packet should go through."
+    },
+    {
+      question: "What command shows whether a connection is direct or relayed?",
+      options: ["tailscale status", "tailscale ping", "wg show tailscale0", "tailscale dns status"],
+      correct: 1,
+      explanation: "tailscale ping shows 'via <IP>' for direct or 'via DERP <region>' for relayed connections."
+    }
+  ]}
+/>

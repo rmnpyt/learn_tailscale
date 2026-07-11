@@ -1,0 +1,90 @@
+# Tailscale Funnel
+
+Tailscale Funnel exposes local services to the **entire internet** through your MagicDNS name.
+
+## Serve vs. Funnel
+
+| | Tailscale Serve | Tailscale Funnel |
+|---|---|---|
+| **Accessible by** | Only your tailnet | **Entire internet** |
+| **TLS certificate** | Auto-provisioned from Let's Encrypt | Same |
+| **Use case** | Internal services, dev environments | Public web apps, demos, APIs |
+| **CLI flag** | `tailscale serve` | `tailscale funnel` |
+
+## Setup
+
+### Step 1: Enable Funnel for Your Node
+
+In the admin console:
+1. Go to **Machines**
+2. Select your node → **Edit route settings**
+3. Enable **Funnel**
+
+### Step 2: Start Funnel
+
+```bash
+# Expose a local web app to the internet
+tailscale funnel --bg 3000
+
+# https://node-a.tailnet-name.ts.net is now PUBLICLY accessible
+```
+
+## Security Considerations
+
+<div class="warning">
+Funnel respects your ACLs for the initial connection, but once connected, the service is public. Use with authentication on your application layer.
+</div>
+
+### Security Checklist
+
+- [ ] Does your application require authentication?
+- [ ] Are there any sensitive endpoints exposed?
+- [ ] Is rate limiting configured?
+- [ ] Are you exposing more than necessary?
+
+## TLS Certificates
+
+Both Serve and Funnel automatically provision Let's Encrypt TLS certificates for your node's MagicDNS name. The certificates are managed by Tailscale's control plane and rotated automatically.
+
+```bash
+# View the certificate status
+tailscale cert node-a.your-tailnet.ts.net
+```
+
+## Use Cases
+
+| Use Case | Example |
+|---|---|
+| **Public demos** | Show a working prototype to clients |
+| **Webhooks** | Receive webhooks from external services |
+| **APIs** | Expose a public API endpoint |
+| **Temporary access** | Share a service for a limited time |
+
+<Quiz
+  phaseId="phase-5"
+  chapterSlug="tailscale-funnel"
+  questions={[
+    {
+      question: "What's the key difference between Tailscale Serve and Funnel?",
+      options: [
+        "Funnel is faster",
+        "Funnel exposes services to the entire internet; Serve is tailnet-only",
+        "Funnel supports TCP; Serve doesn't",
+        "Funnel requires a paid plan; Serve doesn't"
+      ],
+      correct: 1,
+      explanation: "Serve = tailnet only. Funnel = public internet. Both use the same underlying technology."
+    },
+    {
+      question: "What should you ensure before using Funnel?",
+      options: [
+        "Your node has a public IP",
+        "Your application has its own authentication layer",
+        "You've disabled Tailscale SSH",
+        "You're on a paid plan"
+      ],
+      correct: 1,
+      explanation: "Funnel makes your service publicly accessible. Ensure your application has authentication to protect it."
+    }
+  ]}
+/>

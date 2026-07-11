@@ -1,0 +1,68 @@
+# The Tailscale Architecture
+
+Understanding Tailscale's architecture is the key to everything else. Let's break down the four components that make it work.
+
+## The Four Components
+
+| Component | Role | Does traffic pass through it? |
+|---|---|---|
+| **Coordination Server** (control plane) | Distributes node keys, IP assignments, ACL policies | **No** — only control signals |
+| **WireGuard** (data plane) | Encrypts and tunnels packets between nodes | **Yes** — all payload traffic |
+| **NAT Traversal** (STUN/ICE) | Discovers each node's public IP:port for direct connections | **No** — only discovery signals |
+| **DERP Relays** (fallback) | Relays traffic when NAT traversal fails | **Yes** — but only as last resort |
+
+## How They Fit Together
+
+<ConnectionLifecycleDiagram />
+
+## The Coordination Server
+
+The coordination server (`https://controlplane.tailscale.com`) is the brain of the operation. When you run `tailscale up`:
+
+1. Your client generates a WireGuard key pair
+2. It sends its public key and hostname to the coordination server
+3. The coordination server responds with your assigned Tailscale IP and the list of other nodes
+4. From this point on, all data flows directly between nodes — the coordination server steps out of the way
+
+<div class="key-insight">
+<strong>Key insight:</strong> The coordination server is <em>never</em> in the data path. It cannot see your traffic, throttle it, or inspect it. Every packet goes directly peer-to-peer via WireGuard, or through a DERP relay if a direct connection is impossible.
+</div>
+
+## DERP Relays — When Direct Fails
+
+DERP (Designated Encrypted Relay for Packets) relays are Tailscale's fallback mechanism. They're useful for:
+
+- Corporate networks with strict firewalls
+- Symmetric NAT configurations
+- Hotel/airport Wi-Fi with port blocking
+
+DERP relays are **encrypted end-to-end** — the relay itself cannot decrypt your traffic. It's just forwarding encrypted WireGuard packets.
+
+```bash
+# Check if you're using DERP
+tailscale ping 100.x.x.x
+
+# Response "via DERP ord in 43ms" means relayed through Chicago
+# Response "via 100.x.x.x in 3ms" means direct connection
+```
+
+<SubnetRoutingDiagram />
+
+<Quiz
+  phaseId="phase-1"
+  chapterSlug="architecture"
+  questions={[
+    {
+      question: "Which component encrypts and tunnels packets between Tailscale nodes?",
+      options: ["Coordination Server", "WireGuard", "NAT Traversal (STUN/ICE)", "DERP Relays"],
+      correct: 1,
+      explanation: "WireGuard is the data plane that encrypts and tunnels all payload traffic between nodes."
+    },
+    {
+      question: "Can the coordination server see your network traffic?",
+      options: ["Yes, all traffic is visible to it", "No, it only handles control signals", "Only when using an exit node", "Only for DNS queries"],
+      correct: 1,
+      explanation: "The coordination server is never in the data path. It only distributes keys, IP assignments, and network topology."
+    }
+  ]}
+/>

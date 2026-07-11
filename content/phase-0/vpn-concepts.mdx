@@ -1,0 +1,89 @@
+# VPN Concepts
+
+To understand why Tailscale is different, you first need to understand how traditional VPNs work.
+
+## Traditional VPN (Hub-and-Spoke)
+
+```
+[Remote Laptop] ──tunnel──→ [VPN Gateway] ──→ [Office Network]
+                               │
+                               └── All traffic goes through here
+```
+
+### How It Works
+
+1. You install VPN client software on your laptop
+2. The client connects to a VPN gateway (server) sitting at the edge of your office network
+3. All your traffic is encrypted and sent through this tunnel
+4. The VPN gateway decrypts and forwards traffic to internal resources
+
+### Problems
+
+| Problem | Why It Hurts |
+|---|---|
+| **Single point of failure** | If the VPN gateway goes down, nobody can connect |
+| **Bandwidth bottleneck** | All traffic must pass through one gateway |
+| **Latency** | Traffic from Tokyo to New York routes through the office gateway even if both are remote |
+| **Configuration complexity** | Each gateway needs certificates, routing rules, firewall exceptions |
+| **Scaling cost** | Bigger gateway needed for more simultaneous users |
+
+## Mesh VPN (Tailscale's Approach)
+
+```
+[Remote Laptop] ──direct──→ [Server A]
+        │                       │
+        ├──direct──→ [Server B] │
+        │                       ├──direct──→ [Server C]
+        │                       │
+[Remote Phone] ──direct──→ [NAS]
+```
+
+### How It Works
+
+1. Every node runs a lightweight Tailscale client
+2. Nodes discover each other via a coordination server (control plane only — no data passes through it)
+3. Each pair establishes a direct, encrypted WireGuard connection
+4. If direct fails, a DERP relay carries traffic (encrypted end-to-end)
+
+### Advantages
+
+| Advantage | Why It Matters |
+|---|---|
+| **No bottleneck** | Traffic goes directly peer-to-peer |
+| **No single point of failure** | The coordination server is only needed for initial connection setup |
+| **Self-healing** | If a direct route fails, nodes reconnect through another path |
+| **Zero configuration** | No certificates, no routing tables, no firewall changes |
+| **Always-on** | Works across networks — coffee shop, hotel, cell tower |
+
+## Key Difference
+
+<div class="key-insight">
+<strong>Traditional VPN:</strong> You connect <em>to</em> a network.<br/>
+<strong>Tailscale:</strong> You are the network.
+</div>
+
+With a traditional VPN, you're a visitor connecting through a gate. With Tailscale, your device becomes a first-class member of your tailnet, able to communicate directly with any other member.
+
+<Quiz
+  phaseId="phase-0"
+  chapterSlug="vpn-concepts"
+  questions={[
+    {
+      question: "What is the main architectural difference between traditional VPNs and Tailscale?",
+      options: [
+        "Tailscale uses TCP, traditional uses UDP",
+        "Traditional VPNs use hub-and-spoke; Tailscale uses a mesh",
+        "Traditional VPNs are faster",
+        "Tailscale requires more configuration"
+      ],
+      correct: 1,
+      explanation: "Traditional VPNs route all traffic through a central gateway (hub-and-spoke). Tailscale creates direct peer-to-peer connections (mesh)."
+    },
+    {
+      question: "Does data traffic pass through Tailscale's coordination server?",
+      options: ["Yes, all traffic goes through it", "No, only control signals (keys, endpoints)", "Only when using an exit node", "Only for the first 30 seconds"],
+      correct: 1,
+      explanation: "The coordination server only handles control signals (key exchange, endpoint discovery). Data traffic goes directly peer-to-peer or through DERP relays."
+    }
+  ]}
+/>

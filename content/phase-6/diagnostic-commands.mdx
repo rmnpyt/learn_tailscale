@@ -1,0 +1,110 @@
+# Essential Diagnostic Commands
+
+Your toolkit for understanding and debugging Tailscale.
+
+## Connection Path
+
+```bash
+# Check if a connection is direct or relayed
+tailscale ping <target>
+# → "via 100.x.x.x in 3ms" (direct)
+# → "via DERP ord in 43ms" (relayed via Chicago)
+```
+
+## Status & Network Topology
+
+```bash
+# All nodes, IPs, online/offline status
+tailscale status
+
+# Machine-readable JSON (use with jq for filtering)
+tailscale status --json
+
+# Your Tailscale IPs
+tailscale ip -4
+tailscale ip -6
+```
+
+## Routes
+
+```bash
+# Advertised vs. approved vs. active routes
+tailscale debug routes
+
+# Full topology dump
+tailscale debug netmap > netmap.json
+
+# Parse the netmap for subnet information
+tailscale debug netmap | python3 -c "
+import sys, json
+data = json.load(sys.stdin)
+for node in data['Nodes']:
+    if node.get('PrimaryRoutes'):
+        print(f\"{node['Name']}: {node['PrimaryRoutes']}\")
+"
+```
+
+## DNS
+
+```bash
+# Active DNS configuration
+tailscale dns status
+
+# Resolve a hostname through Tailscale's DNS proxy
+tailscale dns query <hostname>
+```
+
+## DERP Relays
+
+```bash
+# List all relay servers and their regions
+tailscale debug derp-map
+
+# Check latency to each relay
+tailscale debug derp-eu
+```
+
+## Low-Level WireGuard
+
+```bash
+# All peers, allowed IPs, transfer stats
+wg show tailscale0
+
+# Only the routing/crypto filter rules
+wg show tailscale0 allowed-ips
+
+# Kernel routing table entries for Tailscale
+ip route show dev tailscale0
+
+# ARP/neighbor cache
+ip neigh show dev tailscale0
+```
+
+## Logs
+
+```bash
+# Follow the daemon logs (Linux)
+journalctl -u tailscaled -n 100 -f
+
+# Generate a support bundle (for Tailscale support)
+tailscale bugreport
+```
+
+<Quiz
+  phaseId="phase-6"
+  chapterSlug="diagnostic-commands"
+  questions={[
+    {
+      question: "Which command shows whether traffic is going direct or through a DERP relay?",
+      options: ["tailscale status", "tailscale ping", "tailscale debug routes", "wg show tailscale0"],
+      correct: 1,
+      explanation: "tailscale ping shows the path: 'via <IP>' for direct or 'via DERP <region>' for relayed."
+    },
+    {
+      question: "Which command shows the complete internal topology of your tailnet?",
+      options: ["tailscale status --json", "tailscale debug netmap", "tailscale debug routes", "tailscale dns status"],
+      correct: 1,
+      explanation: "tailscale debug netmap dumps the full internal topology structure — the single most useful debugging tool."
+    }
+  ]}
+/>

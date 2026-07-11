@@ -1,0 +1,69 @@
+# What Problem Does Subnet Routing Solve?
+
+Without subnet routing, only devices running Tailscale can communicate. Subnet routing extends connectivity to devices that **cannot or should not run Tailscale**.
+
+## The Problem
+
+You have:
+- A NAS at `192.168.1.100`
+- A printer at `192.168.1.50`
+- Other LAN devices, IoT gadgets, etc.
+
+None of these run Tailscale. Without subnet routing, remote Tailscale nodes can only reach your Tailscale IPs (`100.x.x.x`). Your NAS at `192.168.1.100` is invisible to them.
+
+## The Solution
+
+<SubnetRoutingDiagram />
+
+A **subnet router** is a Tailscale node that sits on your LAN and forwards traffic between the tailnet and your physical network.
+
+```bash
+# On a Linux server already on your LAN:
+sudo tailscale up --advertise-routes=192.168.1.0/24
+```
+
+Then on remote clients:
+
+```bash
+tailscale set --accept-routes=true
+```
+
+Now `ping 192.168.1.50` or `ssh nas@192.168.1.100` works from anywhere — as if you were plugged into the LAN.
+
+## What You Can Reach
+
+| Device | Without Subnet Routing | With Subnet Routing |
+|---|---|---|
+| Tailscale nodes (`100.x.x.x`) | ✅ Yes | ✅ Yes |
+| LAN devices (`192.168.1.x`) | ❌ No | ✅ Yes |
+| Docker containers (`172.17.0.x`) | ❌ No | ✅ Yes (if advertised) |
+| IoT devices (`10.0.0.x`) | ❌ No | ✅ Yes (if advertised) |
+
+<Quiz
+  phaseId="phase-2"
+  chapterSlug="subnet-problem"
+  questions={[
+    {
+      question: "What problem does subnet routing solve?",
+      options: [
+        "Slow Tailscale connections",
+        "Reaching LAN devices that don't run Tailscale",
+        "DNS resolution failures",
+        "Authentication timeout issues"
+      ],
+      correct: 1,
+      explanation: "Subnet routing lets you reach non-Tailscale devices on your LAN through a Tailscale node that acts as a gateway."
+    },
+    {
+      question: "What must a remote client do to use subnet routes?",
+      options: [
+        "Nothing — it works automatically",
+        "Run tailscale set --accept-routes=true",
+        "Install a special driver",
+        "Request approval from the admin"
+      ],
+      correct: 1,
+      explanation: "Remote clients need --accept-routes=true to use advertised subnet routes (on Linux; other platforms accept routes automatically)."
+    }
+  ]}
+/>

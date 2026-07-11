@@ -1,0 +1,88 @@
+# Split DNS
+
+Split DNS sends queries for **specific domains** to **specific DNS servers**. This is essential for internal services with TLS certificates or hostname-based routing.
+
+## The Problem
+
+Without split DNS:
+```
+ping my-nas.home.lab → queries Tailscale DNS proxy
+                      → no match in MagicDNS (*.ts.net domain)
+                      → forwards to 1.1.1.1
+                      → 1.1.1.1 doesn't know about home.lab
+                      → Resolution fails ❌
+```
+
+With split DNS:
+```
+ping my-nas.home.lab → queries Tailscale DNS proxy
+                      → matches split DNS rule: home.lab → 192.168.1.1
+                      → forwards to 192.168.1.1 (your LAN DNS)
+                      → LAN DNS responds with 192.168.1.50
+                      → Resolution succeeds ✅
+```
+
+## Configuration
+
+In the admin console: **DNS → Nameservers → Add Nameserver → Restricted (Split DNS)**
+
+```
+Domain: home.lab
+Nameserver: 192.168.1.1 (your LAN DNS)
+```
+
+## When to Use Split DNS
+
+Split DNS is essential when services require:
+
+- **Specific hostnames for TLS certificates** — A Let's Encrypt certificate for `nas-01.home.lab` won't validate if you access it by `100.x.x.x`
+- **Hostname-based virtual hosting (SNI)** — Nginx routes based on the `Host` header
+- **Internal hostname resolution** — Your LAN DNS knows about devices that MagicDNS doesn't
+
+### Real-World Example: Your NAS with TLS
+
+```json
+{
+  "dns": {
+    "nameservers": ["1.1.1.1"],
+    "restrictedNameservers": {
+      "home.lab": ["192.168.1.1"]
+    },
+    "searchDomains": ["home.lab"]
+  }
+}
+```
+
+Now:
+- `https://nas-01.home.lab` resolves to `192.168.1.50` (LAN IP, via split DNS)
+- The NAS's TLS certificate for `nas-01.home.lab` validates correctly
+- Everything else goes through `1.1.1.1`
+
+<Quiz
+  phaseId="phase-3"
+  chapterSlug="split-dns"
+  questions={[
+    {
+      question: "What problem does split DNS solve?",
+      options: [
+        "Slow DNS resolution",
+        "Internal domain names resolving to the wrong IP",
+        "DNS cache poisoning",
+        "DNSSEC validation failures"
+      ],
+      correct: 1,
+      explanation: "Split DNS ensures internal domains (like home.lab) resolve to LAN IPs, not Tailscale IPs."
+    },
+    {
+      question: "When is split DNS especially critical?",
+      options: [
+        "When using public DNS",
+        "When services require specific hostnames for TLS certificates",
+        "When the internet is slow",
+        "When using multiple devices"
+      ],
+      correct: 1,
+      explanation: "TLS certificates are tied to specific hostnames. Split DNS ensures the correct IP is returned for those hostnames."
+    }
+  ]}
+/>

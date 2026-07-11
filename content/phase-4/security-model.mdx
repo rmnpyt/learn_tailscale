@@ -1,0 +1,80 @@
+# The Security Model
+
+Tailscale uses a **deny-by-default** model. Understanding this is key to writing correct access control policies.
+
+## Three Key Principles
+
+### 1. Deny-by-Default
+
+If no ACLs or grants are defined, **all traffic is allowed** between all nodes (for ease of setup). The moment you define any access control rule, everything not explicitly allowed is denied.
+
+```
+No policy file → everything allowed (safe default for small teams)
+Any policy file → only explicitly allowed traffic permitted
+```
+
+### 2. Directional
+
+Allowing traffic from A → B does **not** allow traffic from B → A. Each direction needs its own rule.
+
+```
+{A → B: allow}  ≠  {B → A: allow}
+```
+
+### 3. Locally Enforced
+
+Each node enforces its own incoming rules based on the policy distributed by the coordination server. The coordination server distributes the policy, but each node's Tailscale daemon enforces it locally.
+
+## What ACLs Control
+
+ACLs work at the **network layer** (TCP/IP). They control:
+- Which nodes can communicate
+- Which ports and protocols are allowed
+- Which users can access which devices
+
+They do **not** control:
+- Application-layer permissions (what you can do after connecting)
+- File-level access
+- API authorization
+
+## Visualizing ACL Evaluation
+
+```
+Client (Alice's laptop) → wants to SSH into Server A
+
+1. Source: Alice's device
+2. Destination: Server A (100.0.0.1:22)
+3. Check: Is there a grant allowing this?
+   ✓ group:admin → tag:server → port 22 → Allow
+   
+If no matching grant → Deny
+```
+
+<Quiz
+  phaseId="phase-4"
+  chapterSlug="security-model"
+  questions={[
+    {
+      question: "What happens to traffic when you define your first ACL rule?",
+      options: [
+        "Nothing changes — everything stays allowed",
+        "Everything not explicitly allowed is denied",
+        "Only existing connections are affected",
+        "All traffic is blocked until you define at least two rules"
+      ],
+      correct: 1,
+      explanation: "The moment you define any ACL, Tailscale switches from allow-all to deny-by-default."
+    },
+    {
+      question: "Are ACLs directional?",
+      options: [
+        "No — they apply both ways",
+        "Yes — allowing A→B doesn't allow B→A",
+        "Only for UDP traffic",
+        "Only for ports above 1024"
+      ],
+      correct: 1,
+      explanation: "ACLs are directional. A rule allowing traffic from A to B does not permit traffic from B to A."
+    }
+  ]}
+/>

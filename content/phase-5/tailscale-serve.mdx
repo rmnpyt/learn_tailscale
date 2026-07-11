@@ -1,0 +1,100 @@
+# Tailscale Serve
+
+Tailscale Serve exposes local services to your tailnet only — no open firewall ports, no reverse proxy configuration.
+
+## What It Does
+
+Serve creates a reverse proxy from your node's MagicDNS name to a local service:
+
+```
+https://node-a.tailnet-name.ts.net:443 → localhost:3000
+```
+
+This works because:
+- Tailscale automatically provisions a Let's Encrypt TLS certificate
+- The proxy listens on the Tailscale interface only
+- No firewall changes needed on port 443
+
+## Basic Usage
+
+```bash
+# Expose a local web app running on port 3000
+tailscale serve --bg 3000
+
+# Now accessible at:
+# https://node-a.tailnet-name.ts.net
+```
+
+### Serve a Specific Path
+
+```bash
+# Expose a specific path to a different backend
+tailscale serve --bg --set-path=/api 8080
+
+# Access at: https://node-a.tailnet-name.ts.net/api → localhost:8080
+```
+
+### Serve a Directory
+
+```bash
+tailscale serve --bg /home/user/www
+```
+
+### Serve TCP (Non-HTTP)
+
+```bash
+# Expose RDP (port 3389)
+tailscale serve --tcp=3389 tcp://localhost:3389
+```
+
+## Managing Serve
+
+```bash
+# View current configuration
+tailscale serve status
+
+# Stop serving
+tailscale serve --https=443 off
+
+# Serve multiple things
+tailscale serve --bg 3000            # Main web app
+tailscale serve --bg --set-path=/api 8080   # API backend
+```
+
+## When to Use Serve
+
+- **Development servers** — Share your local dev environment with teammates
+- **Internal dashboards** — Grafana, Prometheus, Portainer
+- **API endpoints** — Internal microservices
+- **Testing** — Preview deployments before going live
+
+Serve is the simplest way to make a local service available to your tailnet.
+
+<Quiz
+  phaseId="phase-5"
+  chapterSlug="tailscale-serve"
+  questions={[
+    {
+      question: "Who can access a service exposed via Tailscale Serve?",
+      options: [
+        "Anyone on the internet",
+        "Only members of your tailnet",
+        "Only users with admin privileges",
+        "Only the node owner"
+      ],
+      correct: 1,
+      explanation: "Tailscale Serve exposes services to your tailnet only. For public access, use Tailscale Funnel."
+    },
+    {
+      question: "How does Tailscale Serve handle TLS certificates?",
+      options: [
+        "You must provide your own certificate",
+        "It automatically provisions Let's Encrypt certificates",
+        "It uses plain HTTP only",
+        "Certificates are shared across all tailnet users"
+      ],
+      correct: 1,
+      explanation: "Tailscale automatically provisions and manages Let's Encrypt TLS certificates for your node's MagicDNS name."
+    }
+  ]}
+/>

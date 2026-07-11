@@ -1,0 +1,97 @@
+# Production Checklist
+
+When moving from lab to production, use this checklist to ensure nothing is missed.
+
+## Before Deployment
+
+- [ ] **All servers have key expiry disabled**
+- [ ] **Auth keys are used** for automated deployments (no manual `tailscale up`)
+- [ ] **Tags are used** — no server is owned by a single user
+- [ ] **Subnet routes use the most specific CIDR** possible
+- [ ] **High availability** configured for critical subnet routers (2+)
+- [ ] **IP forwarding verified** on all subnet routers (`cat /proc/sys/net/ipv4/ip_forward`)
+- [ ] **Exit nodes** have IP forwarding enabled and firewalld configured
+- [ ] **ACL/grants policies** written and tested in the policy tester
+
+## DNS Configuration
+
+- [ ] **MagicDNS enabled** — so you can use hostnames, not IPs
+- [ ] **Split DNS configured** for internal domains (home.lab, internal.example.com)
+- [ ] **Search domains configured** for user convenience
+- [ ] **Override DNS enabled** if forcing all clients to use tailnet DNS
+- [ ] **Exit node DNS** configured correctly (if using exit nodes)
+
+## Monitoring & Logging
+
+- [ ] **Network flow logs** enabled (Premium/Enterprise plans)
+- [ ] **Log streaming** configured to SIEM (if applicable)
+- [ ] **Key expiry monitoring** (if not disabled on servers)
+- [ ] **Regular DERP latency checks** for remote teams
+
+## Security
+
+- [ ] **Least-privilege ACLs** enforced — no `*:*` for ordinary users
+- [ ] **Tags used** for all infrastructure devices
+- [ ] **SNAT settings** evaluated — disable if audit trails needed
+- [ ] **Tailscale SSH enabled** where possible (reduces attack surface)
+- [ ] **Funnel only enabled** for services with their own authentication
+
+## Deployment Checklist
+
+```bash
+# Verify IP forwarding on all subnet routers
+ssh each-server "cat /proc/sys/net/ipv4/ip_forward"
+# Expected: 1
+
+# Check all nodes are connected
+tailscale status
+# Expected: all nodes show "online"
+
+# Verify routes are approved
+tailscale debug routes
+# Expected: advertised routes show "approved: true"
+
+# Test connectivity from remote clients
+tailscale ping <subnet-router>
+# Expected: direct connection (low ms)
+
+# Test subnet reachability from remote clients
+ping <lan-device-ip>
+# Expected: successful replies
+
+# Test DNS resolution
+nslookup <hostname>
+# Expected: resolves to correct IP
+
+# Verify ACLs (use the admin console test tool)
+# Test each user group's access
+```
+
+<Quiz
+  phaseId="phase-6"
+  chapterSlug="production-checklist"
+  questions={[
+    {
+      question: "What's the most important security practice for infrastructure devices?",
+      options: [
+        "Assign each device to a user",
+        "Use tags — no server is owned by a single user",
+        "Enable key expiry on all devices",
+        "Use the default allow-all policy"
+      ],
+      correct: 1,
+      explanation: "Infrastructure devices should be tagged so they persist regardless of user accounts. Tags separate device identity from user identity."
+    },
+    {
+      question: "Which DNS setting should you configure for internal domains like home.lab?",
+      options: [
+        "MagicDNS",
+        "Split DNS",
+        "Global nameservers",
+        "Override local DNS"
+      ],
+      correct: 1,
+      explanation: "Split DNS routes specific domains to specific DNS servers — essential for internal domain resolution."
+    }
+  ]}
+/>

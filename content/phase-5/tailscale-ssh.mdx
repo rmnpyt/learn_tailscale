@@ -1,0 +1,90 @@
+# Tailscale SSH
+
+Tailscale SSH replaces traditional SSH key management with Tailscale's identity-based authentication.
+
+## How It's Different
+
+| Feature | Regular SSH | Tailscale SSH |
+|---|---|---|
+| **Authentication** | SSH keys | Tailscale identity (SSO, OIDC, or email) |
+| **Key management** | Manual (`ssh-copy-id`) | Automatic — uses Tailscale node keys |
+| **Access control** | `.ssh/authorized_keys` | ACLs/grants in tailnet policy |
+| **Audit logging** | Server log only | Session recording in admin console |
+| **Port** | 22 (must be open on firewall) | Over WireGuard — no open ports needed |
+
+## Setup
+
+### On the SSH Server
+
+```bash
+# Enable Tailscale SSH
+sudo tailscale up --ssh
+
+# Or toggle it on an already-running node
+sudo tailscale set --ssh
+```
+
+### On the Client
+
+```bash
+# Just SSH normally — no keys needed
+ssh username@node-a
+ssh username@node-a.tailnet-name.ts.net
+```
+
+## ACLs for Tailscale SSH
+
+Tailscale SSH respects your ACLs. The SSH port (22) is allowed or denied based on your grants:
+
+```json
+{
+  "grants": [
+    {
+      "src": ["group:admin"],
+      "dst": ["tag:server"],
+      "ip": ["*:*"]
+    }
+  ]
+}
+```
+
+This grants full access to tagged servers, including SSH.
+
+## Security Advantages
+
+1. **No open SSH port** — Tailscale SSH listens on the Tailscale interface, not your physical network. If someone isn't authenticated to your tailnet, they can't even attempt an SSH connection.
+
+2. **No SSH keys to manage** — No `ssh-copy-id`, no `authorized_keys`, no key rotation. Tailscale handles authentication automatically.
+
+3. **Centralized access control** — Add or remove SSH access through the admin console, not by editing files on every server.
+
+4. **Session recording** — Premium plans support recording SSH sessions for audit compliance.
+
+<Quiz
+  phaseId="phase-5"
+  chapterSlug="tailscale-ssh"
+  questions={[
+    {
+      question: "On what port/interface does Tailscale SSH listen?",
+      options: [
+        "Port 22 on all interfaces (same as regular SSH)",
+        "Port 22 on the Tailscale interface only",
+        "Port 443 on the Tailscale interface",
+        "A random port above 1024"
+      ],
+      correct: 1,
+      explanation: "Tailscale SSH listens on port 22 of the Tailscale interface only — no firewall changes needed."
+    },
+    {
+      question: "What replaces SSH key management in Tailscale SSH?",
+      options: [
+        "You still need SSH keys",
+        "Tailscale identity (via ACLs)",
+        "Username/password authentication",
+        "Certificate-based authentication"
+      ],
+      correct: 1,
+      explanation: "Tailscale handles authentication through your tailnet identity. ACLs control who can SSH where."
+    }
+  ]}
+/>

@@ -1,0 +1,67 @@
+# How Tailscale DNS Works
+
+Tailscale DNS is far more than just "it resolves names." Every Tailscale node runs a local DNS proxy that intelligently routes queries.
+
+## The DNS Proxy
+
+Every Tailscale node runs a **local DNS proxy** on `127.0.0.1:53` (Linux) or the OS-native equivalent (Windows uses NRPT, macOS uses system resolver).
+
+<DNSPatternDiagram />
+
+```bash
+# See what DNS servers Tailscale is using
+tailscale dns status
+
+# On Linux, see how resolv.conf is managed
+cat /etc/resolv.conf
+# Typically: "nameserver 127.0.0.53" or "nameserver 100.100.100.100"
+```
+
+## Query Routing Logic
+
+When your application makes a DNS query, the Tailscale proxy decides where to send it:
+
+1. **MagicDNS zone (`*.ts.net`)** → The proxy responds directly with `100.x.x.x` addresses from its local mapping. No external query needed.
+2. **Split DNS zones** → The proxy forwards to the configured nameserver for that domain (e.g., your LAN DNS for `home.lab` queries).
+3. **Everything else** → The proxy forwards to the global nameserver (e.g., `1.1.1.1`).
+
+```
+Application does: ping my-server
+
+Tailscale DNS proxy:
+  1. Try my-server.your-tailnet.ts.net → MagicDNS → 100.0.0.1 ✅
+  2. my-server found, return IP
+```
+
+## Platform-Specific Behavior
+
+| Platform | How Tailscale Intercepts DNS |
+|---|---|
+| **Linux** | Writes `127.0.0.53` to `/etc/resolv.conf` (via systemd-resolved) |
+| **Windows** | Uses NRPT (Name Resolution Policy Table) |
+| **macOS** | Configures system resolver |
+| **Android/iOS** | Uses the OS VPN DNS API |
+
+<Quiz
+  phaseId="phase-3"
+  chapterSlug="how-dns-works"
+  questions={[
+    {
+      question: "What port does the Tailscale DNS proxy listen on (Linux)?",
+      options: ["53", "443", "41641", "100"],
+      correct: 0,
+      explanation: "The DNS proxy listens on port 53 (standard DNS port)."
+    },
+    {
+      question: "How does Tailscale handle DNS queries for *.ts.net domains?",
+      options: [
+        "Forwards them to Cloudflare",
+        "Responds from a local mapping (no external query)",
+        "Sends them through DERP relays",
+        "Blocks them by default"
+      ],
+      correct: 1,
+      explanation: "MagicDNS is served locally from the node's mapping of hostnames to Tailscale IPs. No external DNS query is made."
+    }
+  ]}
+/>

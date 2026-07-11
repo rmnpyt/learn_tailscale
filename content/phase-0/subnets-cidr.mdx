@@ -1,0 +1,80 @@
+# Subnets & CIDR Notation
+
+Subnet routing is **the** most important concept in this entire guide. Everything in Part II builds on this page. Learn it well.
+
+## What Is a Subnet?
+
+A **subnet** (short for "subnetwork") is a logical subdivision of an IP network. Think of it as a neighborhood within a city.
+
+```
+City (Internet)
+├── Downtown (10.0.0.0/8)
+├── Midtown (172.16.0.0/12)
+└── Suburbs (192.168.0.0/16)
+    ├── Oak Street (192.168.1.0/24)
+    │   ├── 192.168.1.1 (Router)
+    │   ├── 192.168.1.50 (Laptop)
+    │   └── 192.168.1.100 (Printer)
+    └── Elm Street (192.168.2.0/24)
+```
+
+## CIDR Notation
+
+CIDR (Classless Inter-Domain Routing) is the way we write subnets: `IP_ADDRESS/PREFIX_LENGTH`.
+
+The prefix length tells you how many bits of the address are the **network portion** (fixed) vs. the **host portion** (available for devices).
+
+| CIDR | Netmask | Usable Hosts | Common Use |
+|---|---|---|---|
+| `10.0.0.0/8` | 255.0.0.0 | 16,777,214 | Large private networks |
+| `172.16.0.0/12` | 255.240.0.0 | 1,048,574 | AWS default VPC |
+| `192.168.0.0/16` | 255.255.0.0 | 65,534 | Home networks |
+| `192.168.1.0/24` | 255.255.255.0 | 254 | Typical home LAN |
+| `10.0.0.0/24` | 255.255.255.0 | 254 | Small office network |
+| `100.64.0.0/10` | 255.192.0.0 | 4,194,302 | Tailscale (CGNAT) |
+
+### How to Read /24
+
+```
+192.168.1.0/24 means:
+- Network: 192.168.1 (first 24 bits are the network)
+- Hosts: .1 through .254 (last 8 bits are for devices)
+- Network address: 192.168.1.0
+- Broadcast address: 192.168.1.255
+```
+
+### /16 vs /24
+
+```
+/16: 192.168.0.0 to 192.168.255.255 (65,534 hosts)
+/24: 192.168.1.0 to 192.168.1.255   (    254 hosts)
+```
+
+A /16 is 256 times larger than a /24.
+
+## Why This Matters for Tailscale
+
+Tailscale assigns IPs from `100.64.0.0/10` — over 4 million possible addresses. When you hear "advertise routes=192.168.1.0/24", that means "make the entire 192.168.1.x subnet reachable through this node."
+
+<div class="key-insight">
+<strong>Key insight:</strong> The "24" in "192.168.1.0/24" is the number of bits in the network portion. Larger number = smaller network. /32 means a single host. /0 means everything (the entire internet).
+</div>
+
+<Quiz
+  phaseId="phase-0"
+  chapterSlug="subnets-cidr"
+  questions={[
+    {
+      question: "How many usable host addresses are in a /24 subnet?",
+      options: ["256", "254", "128", "65,534"],
+      correct: 1,
+      explanation: "A /24 has 256 total addresses minus the network address (.0) and broadcast address (.255) = 254 usable hosts."
+    },
+    {
+      question: "Which CIDR notation would you use if you need exactly 50 devices and want to minimize wasted IPs?",
+      options: ["/32", "/26", "/24", "/16"],
+      correct: 1,
+      explanation: "A /26 provides 62 usable addresses — the smallest that fits 50 devices."
+    }
+  ]}
+/>

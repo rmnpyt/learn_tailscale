@@ -1,0 +1,83 @@
+# Search Domains
+
+Search domains make your life easier by letting you use short names instead of fully qualified domain names.
+
+## What Search Domains Do
+
+When you type `ping my-server`, the system tries appending each configured search domain:
+
+```
+Search domains: [your-tailnet.ts.net, home.lab]
+
+ping my-server
+  → 1. Try: my-server.your-tailnet.ts.net → 100.0.0.1 ✅ (found, stop)
+```
+
+## Configuration
+
+MagicDNS automatically adds your tailnet name as the first search domain. You can add additional search domains for your internal network.
+
+**Add search domains in the admin console:** DNS → Search domains → Add
+
+```json
+{
+  "dns": {
+    "searchDomains": ["home.lab", "internal.example.com"]
+  }
+}
+```
+
+## How the OS Uses Search Domains
+
+```
+ping my-server
+  → my-server.your-tailnet.ts.net → 100.0.0.1 ✅
+
+ssh nas-01
+  → nas-01.your-tailnet.ts.net → not found
+  → nas-01.home.lab → 192.168.1.50 ✅
+
+curl https://wiki/
+  → wiki.your-tailnet.ts.net → 100.0.0.5 ✅
+```
+
+## Best Practices
+
+| Domain | Why Use It |
+|---|---|
+| `your-tailnet.ts.net` | MagicDNS — added automatically |
+| `home.lab`, `internal` | For LAN devices via split DNS |
+| `docker.local` | For Docker containers if you have a DNS for them |
+
+<div class="key-insight">
+Search domains save keystrokes. Instead of <code>ssh my-server.your-tailnet.ts.net</code>, just type <code>ssh my-server</code>.
+</div>
+
+<Quiz
+  phaseId="phase-3"
+  chapterSlug="search-domains"
+  questions={[
+    {
+      question: "What is a search domain?",
+      options: [
+        "A domain that searches the internet",
+        "A suffix appended to unqualified hostnames",
+        "A domain used for web searches",
+        "A DNS server address"
+      ],
+      correct: 1,
+      explanation: "Search domains are suffixes automatically appended to unqualified names (like 'my-server') to form fully qualified domain names."
+    },
+    {
+      question: "Which search domain is added automatically by MagicDNS?",
+      options: [
+        "local.ts.net",
+        "your-tailnet-name.ts.net",
+        "tailscale.local",
+        "home.lab"
+      ],
+      correct: 1,
+      explanation: "MagicDNS automatically adds your tailnet name (e.g., your-tailnet.ts.net) as a search domain."
+    }
+  ]}
+/>

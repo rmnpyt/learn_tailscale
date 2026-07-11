@@ -1,0 +1,63 @@
+# Global Nameservers
+
+Global nameservers handle all DNS queries not covered by MagicDNS or split DNS.
+
+## Configuration
+
+Configure in the admin console: **DNS → Nameservers → Add Nameserver → Global**.
+
+### Public Options (Auto-DoH)
+
+When you use these public resolvers, Tailscale automatically uses **DNS-over-HTTPS (DoH)** to encrypt queries before they leave your tailnet:
+
+| Provider | IP | Notes |
+|---|---|---|
+| **Cloudflare** | `1.1.1.1`, `1.0.0.1` | Privacy-focused, fast |
+| **Google** | `8.8.8.8`, `8.4.4.4` | Reliable, widely available |
+| **Quad9** | `9.9.9.9`, `149.112.112.112` | Blocks malicious domains |
+
+### Custom Global Nameservers
+
+You can use any DNS server, including:
+- **Pi-hole or AdGuard Home** running on your LAN
+- **NextDNS** or **Control D** (personalized DNS filtering)
+- **Corporate DNS** servers
+
+```bash
+# Ensure clients can reach the nameserver
+# If it's on the LAN, you may need subnet routing first
+tailscale dns status  # Verify the nameserver is being used
+```
+
+## Override Local DNS
+
+When **Override local DNS** is enabled, clients must use the tailnet's DNS settings exclusively — they cannot use their local DNS settings.
+
+Enable this when:
+- You want all devices to use Pi-hole for ad blocking
+- You need to prevent DNS leaks when using an exit node
+- You enforce content filtering through a specific DNS provider
+
+<Quiz
+  phaseId="phase-3"
+  chapterSlug="global-nameservers"
+  questions={[
+    {
+      question: "What protocol does Tailscale use when forwarding to public DNS resolvers like 1.1.1.1?",
+      options: ["Plain UDP DNS", "DNS-over-HTTPS (DoH)", "DNS-over-TLS (DoT)", "DNSSEC"],
+      correct: 1,
+      explanation: "Tailscale automatically uses DNS-over-HTTPS with supported public resolvers."
+    },
+    {
+      question: "What does 'Override local DNS' do?",
+      options: [
+        "Forces clients to use the tailnet's DNS settings exclusively",
+        "Allows clients to use any DNS server",
+        "Disables MagicDNS",
+        "Enables DNS caching"
+      ],
+      correct: 0,
+      explanation: "Override local DNS prevents clients from using their local DNS settings — only the tailnet's DNS configuration is used."
+    }
+  ]}
+/>

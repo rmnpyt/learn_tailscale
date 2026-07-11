@@ -1,0 +1,76 @@
+# High Availability for Subnet Routers
+
+A single subnet router is a single point of failure. For production deployments, you want redundancy.
+
+## Multiple Routers, Same Routes
+
+Deploy two or more subnet routers advertising the **same** routes:
+
+- **node-a1**: `--advertise-routes=192.168.1.0/24`
+- **node-a2**: `--advertise-routes=192.168.1.0/24`
+
+Clients automatically use the **lowest-latency** available router. If one goes offline, traffic shifts to the other.
+
+## Critical HA Warning
+
+Do **not** use `--accept-routes` on subnet routers that share the same routes.
+
+```
+node-a1 advertises 192.168.1.0/24
+node-a2 advertises 192.168.1.0/24
+
+If node-a1 also has --accept-routes:
+  → node-a1 will route its own 192.168.1.0/24 traffic through node-a2
+  → This creates a ROUTING LOOP ❌
+```
+
+## How Failover Works
+
+```
+Normal state:
+  Client → node-a1 (2ms latency) — preferred
+  Client → node-a2 (5ms latency) — standby
+
+node-a1 goes offline:
+  Client detects node-a1 is unreachable
+  Client automatically switches to node-a2
+  Client → node-a2 (5ms) — traffic continues ✅
+  
+node-a1 comes back:
+  Client detects lower-latency path
+  Client switches back to node-a1 ✅
+```
+
+## Best Practices
+
+| Practice | Why |
+|---|---|
+| Deploy on different hardware | Avoid single hardware failure |
+| Deploy on different networks | Avoid single network failure |
+| Use tagged auth keys | Servers persist regardless of user |
+| Disable key expiry | Avoid auth interruption |
+| Monitor with `tailscale ping` | Detect relay fallback early |
+
+<Quiz
+  phaseId="phase-2"
+  chapterSlug="high-availability"
+  questions={[
+    {
+      question: "What is the critical rule when running multiple subnet routers for HA?",
+      options: [
+        "They must use different ports",
+        "They must NOT use --accept-routes",
+        "They must be on the same hardware",
+        "They must use different auth keys"
+      ],
+      correct: 1,
+      explanation: "SNAT --accept-routes on a subnet router that shares routes with another router creates routing loops."
+    },
+    {
+      question: "How do clients choose between multiple subnet routers advertising the same route?",
+      options: ["Round-robin", "Lowest latency", "Random selection", "Alphabetical order"],
+      correct: 1,
+      explanation: "Clients automatically use the lowest-latency available router."
+    }
+  ]}
+/>

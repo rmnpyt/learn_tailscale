@@ -1,0 +1,96 @@
+# ACLs — The Legacy Syntax
+
+The classic ACL syntax is still widely used. Understanding it is important for working with existing configurations.
+
+## Basic Structure
+
+```json
+{
+  "groups": {
+    "group:admin": ["admin@example.com"],
+    "group:dev": ["alice@example.com", "bob@example.com"],
+    "group:intern": ["charlie@example.com"]
+  },
+
+  "tagOwners": {
+    "tag:server": ["group:admin"],
+    "tag:web":    ["group:admin"],
+    "tag:ci":     ["group:dev"]
+  },
+
+  "acls": [
+    {"action": "accept", "src": ["group:admin"], "dst": ["*:*"]},
+    {"action": "accept", "src": ["group:dev"], "dst": ["tag:server:22"]},
+    {"action": "accept", "src": ["group:dev"], "dst": ["tag:web:80,443"]},
+    {"action": "accept", "src": ["group:intern"], "dst": ["tag:web:80"]}
+  ]
+}
+```
+
+## How to Read It
+
+Each ACL rule has three parts:
+
+| Field | Meaning |
+|---|---|
+| `action` | Always `accept` (only allow rules exist; no explicit deny needed — deny is default) |
+| `src` | Who is allowed to initiate traffic |
+| `dst` | What they can reach, including ports |
+
+## Port Specifications
+
+```
+"tag:server:*"           # All ports, all protocols
+"tag:server:22"          # TCP port 22 only
+"tag:server:80,443"      # TCP ports 80 and 443
+"tag:server:22,80,443"   # Multiple ports
+"*:*"                    # Everything everywhere
+```
+
+## Source and Destination Selectors
+
+| Selector | Matches | Example |
+|---|---|---|
+| `*` | Everything (all devices) | `"src": ["*"]` |
+| `group:admin` | All devices owned by users in group | `"dst": ["group:admin:22"]` |
+| `tag:server` | All devices tagged with `tag:server` | `"src": ["tag:server"]` |
+| `100.0.0.1` | A specific Tailscale IP | Rarely used |
+| `192.168.1.0/24` | Any IP in that subnet range | `"dst": ["192.168.1.0/24:*"]` |
+
+## Tags vs. Groups
+
+| | Tags | Groups |
+|---|---|---|
+| **Applies to** | **Devices** | **Users** |
+| **Owner** | Tag owners (specified in `tagOwners`) | User accounts |
+| **Purpose** | Identity for servers, CI runners | Identity for people |
+| **Persistence** | Survives user departure | Tied to user account |
+
+<Quiz
+  phaseId="phase-4"
+  chapterSlug="acls"
+  questions={[
+    {
+      question: "What does the ACL rule 'src': ['group:dev'], 'dst': ['tag:server:22'] allow?",
+      options: [
+        "Anyone on the internet can SSH to dev servers",
+        "Dev group users can SSH to tagged servers",
+        "Servers can SSH to dev laptops",
+        "Dev group can access all ports on servers"
+      ],
+      correct: 1,
+      explanation: "This rule allows members of group:dev to initiate SSH connections (port 22) to devices tagged tag:server."
+    },
+    {
+      question: "What's the difference between a tag and a group?",
+      options: [
+        "Tags apply to devices; groups apply to users",
+        "Tags are for users; groups are for devices",
+        "There's no difference",
+        "Tags are global; groups are local"
+      ],
+      correct: 0,
+      explanation: "Tags identify devices (tag:server). Groups identify users (group:admin)."
+    }
+  ]}
+/>

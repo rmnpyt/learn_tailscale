@@ -1,0 +1,95 @@
+# Auth Keys & Key Expiry
+
+For automated deployments and production setups, you'll need to understand auth keys and key expiry.
+
+## Pre-Authentication Keys
+
+Auth keys allow nodes to join your tailnet without manual authentication. They're essential for:
+
+- Docker containers
+- Cloud VM provisioning scripts
+- CI/CD pipelines
+- Any headless/automated deployment
+
+```bash
+# Use an auth key (generate in admin console)
+sudo tailscale up --authkey=tskey-auth-xxxxx
+```
+
+### Auth Key Types
+
+| Property | Options | When to Use |
+|---|---|---|
+| **Reusable** | Single-use or reusable | Reusable for auto-scaling; single-use for security |
+| **Tagged** | Tags nodes automatically | Servers and infrastructure devices |
+| **Expiration** | Expiring or never-expiring | Temporary vs. permanent nodes |
+
+### Tagged Auth Keys
+
+Tags separate device identity from user identity:
+
+```bash
+# Generate a tagged auth key in admin console:
+# 1. Settings → Keys → Generate auth key
+# 2. Set tag to "tag:server"
+# 3. Use the key:
+sudo tailscale up --authkey=tskey-auth-xxxxx
+```
+
+Tagged devices are owned by the tag, not by the user who authenticated them. This means:
+- The device persists even if the user leaves your organization
+- ACLs reference the tag, not the user
+- Perfect for servers, CI runners, and shared infrastructure
+
+## Key Expiry
+
+By default, node keys expire every **90 days** (180 days for Personal plans). This is a security feature — stale keys are automatically invalidated.
+
+```bash
+# Check when your key expires
+tailscale status --json | grep "Expiry"
+
+# Or in human-readable format (Linux)
+tailscale status
+# Look for the "Expiry" column
+```
+
+### Disable Key Expiry on Servers
+
+For servers that shouldn't require periodic re-authentication:
+
+```bash
+# Option 1: Admin console
+# Machines → select node → Disable key expiry
+
+# Option 2: Via CLI (re-auth required after change)
+sudo tailscale up --accept-routes=false  # Triggers re-auth
+```
+
+<div class="key-insight">
+<strong>Recommended:</strong> Disable key expiry on all servers (subnet routers, exit nodes, any always-on device). Keep it enabled for laptops and personal devices — the periodic re-auth is a good security practice.
+</div>
+
+<Quiz
+  phaseId="phase-1"
+  chapterSlug="auth-keys"
+  questions={[
+    {
+      question: "Why would you use a tagged auth key for a server?",
+      options: [
+        "It's faster to generate",
+        "The device persists even if the user leaves",
+        "Tagged keys don't expire",
+        "Tagged keys don't need approval"
+      ],
+      correct: 1,
+      explanation: "Tagged devices are owned by the tag, not the user. If the user leaves, the server remains in the tailnet."
+    },
+    {
+      question: "How long do node keys last by default on Personal plans?",
+      options: ["30 days", "90 days", "180 days", "They never expire"],
+      correct: 2,
+      explanation: "Node keys expire every 180 days on Personal plans (90 days on paid plans)."
+    }
+  ]}
+/>

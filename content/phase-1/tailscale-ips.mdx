@@ -1,0 +1,70 @@
+# Tailscale IP Addresses
+
+Every Tailscale node receives a unique IP address. Understanding how these IPs work is fundamental.
+
+## The CGNAT Range
+
+Tailscale assigns IPs from the **CGNAT range** `100.64.0.0/10` (100.64.0.0 – 100.127.255.255).
+
+This range is reserved by **RFC 6598** for Carrier-Grade NAT. Tailscale uses it because:
+- It won't conflict with private ranges you might already use (10.x, 172.16-31.x, 192.168.x)
+- It's large enough for millions of devices (over 4 million addresses)
+- It's not routable on the public internet
+
+```bash
+# See your Tailscale IPs
+tailscale ip -4        # IPv4 (100.x.x.x)
+tailscale ip -6        # IPv6 (fd7a:115c:a1e0::/10 prefix)
+
+# See all nodes and their IPs
+tailscale status
+```
+
+## Stable IPs
+
+Your Tailscale IP is **stable** — it doesn't change when you move between networks. Whether you're at home (192.168.1.x), at a coffee shop (10.0.0.x), or on your phone's hotspot, your Tailscale IP stays the same.
+
+This is the foundation of Tailscale's reliability:
+- You can SSH to `100.0.0.1` from anywhere
+- You can reference a server by its Tailscale IP in scripts and configs
+- DNS names via MagicDNS always resolve to the correct Tailscale IP
+
+## Tailscale IP vs. Private IP
+
+| | Tailscale IP | Private IP |
+|---|---|---|
+| **Range** | `100.64.0.0/10` | `10.x.x.x`, `172.16-31.x.x`, `192.168.x.x` |
+| **Reachable from** | Any node in your tailnet | Only devices on the same physical LAN |
+| **Stable?** | Yes — never changes | Depends on DHCP |
+| **Purpose** | Virtual overlay network | Physical local network |
+
+## Inspect Your Interfaces
+
+```bash
+# See the virtual Tailscale interface
+ip addr show tailscale0
+
+# The interface has your Tailscale IP
+# 100.0.0.1/32 scope global tailscale0
+```
+
+The `tailscale0` interface is a virtual WireGuard interface. When you ping another Tailscale IP, the packet goes into this interface, gets encrypted by WireGuard, and is sent through your physical network interface to the destination.
+
+<Quiz
+  phaseId="phase-1"
+  chapterSlug="tailscale-ips"
+  questions={[
+    {
+      question: "What IP range does Tailscale use for assigning node addresses?",
+      options: ["10.0.0.0/8", "192.168.0.0/16", "100.64.0.0/10", "172.16.0.0/12"],
+      correct: 2,
+      explanation: "Tailscale uses the CGNAT range 100.64.0.0/10 (RFC 6598) to avoid conflicts with common private ranges."
+    },
+    {
+      question: "What happens to your Tailscale IP when you switch from home Wi-Fi to a mobile hotspot?",
+      options: ["It changes to a new random IP", "It stays the same", "You lose Tailscale connectivity", "It switches to IPv6 only"],
+      correct: 1,
+      explanation: "Tailscale IPs are stable — they don't change when you move between networks."
+    }
+  ]}
+/>

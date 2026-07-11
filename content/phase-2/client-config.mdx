@@ -1,0 +1,94 @@
+# Client Configuration & AllowedIPs
+
+This is where WireGuard knowledge pays off. Let's look under the hood at what `--accept-routes` actually does.
+
+## What --accept-routes Does
+
+When you run `tailscale set --accept-routes`, Tailscale modifies the local WireGuard configuration. Here's the critical change:
+
+```
+Before (no subnet routes):
+  Peer node-a:
+    AllowedIPs: 100.0.0.1/32    ← Only node-a's Tailscale IP
+
+After (subnet routes accepted):
+  Peer node-a:
+    AllowedIPs: 100.0.0.1/32, 192.168.1.0/24  ← Added the LAN subnet
+```
+
+This tells the kernel: "Any packet destined for `192.168.1.x` should go through the WireGuard tunnel to node-a."
+
+## The Kernel Routing Table
+
+```bash
+# Before
+ip route show | grep tailscale0
+# 100.64.0.0/10 dev tailscale0 proto kernel scope link src 100.0.0.2
+
+# After
+ip route show | grep tailscale0
+# 100.64.0.0/10 dev tailscale0 proto kernel scope link src 100.0.0.2
+# 192.168.1.0/24 dev tailscale0 scope link         ← NEW
+```
+
+The kernel now sends any packet destined for `192.168.1.x` into the `tailscale0` interface, where WireGuard encrypts it for the correct peer.
+
+## Inspect WireGuard Directly
+
+```bash
+# See all peers and their AllowedIPs
+wg show tailscale0 allowed-ips
+
+# Example output:
+# peer: xTIB...oQ==
+#   allowed ips: 100.0.0.1/32, 192.168.1.0/24
+# peer: 9jKH...pA==
+#   allowed ips: 100.0.0.2/32
+```
+
+## How Route Distribution Works
+
+When routes are approved in the admin console:
+
+1. **Coordination server** adds the route to the tailnet's route table
+2. All connected nodes receive a **netmap update** containing the new route
+3. Each node's Tailscale daemon updates its local WireGuard config
+4. The kernel routing table is updated automatically — no manual intervention needed
+
+## SNAT — Source Network Address Translation
+
+By default, Tailscale performs **SNAT** on traffic passing through the subnet router. The destination device (e.g., your printer) sees traffic coming from the subnet router's LAN IP, not from the remote client's Tailscale IP.
+
+```
+Remote client (100.0.0.2) → Subnet router (100.0.0.1)
+                                ↓
+                    SNAT rewrites source from 100.0.0.2 → 192.168.1.100
+                                ↓
+                    Printer sees connection from 192.168.1.100
+```
+
+This is usually what you want. Disable SNAT only if you need the original client IP for auditing (see Site-to-Site networking).
+
+<Quiz
+  phaseId="phase-2"
+  chapterSlug="client-config"
+  questions={[
+    {
+      question: "What WireGuard field does Tailscale modify when you accept subnet routes?",
+      options: ["PrivateKey", "AllowedIPs", "ListenPort", "DNS"],
+      correct: 1,
+      explanation: "Tailscale adds the subnet CIDR to the peer's AllowedIPs list, which tells the kernel to route that traffic through WireGuard."
+    },
+    {
+      question: "By default, what source IP does a LAN device see when traffic comes through a subnet router?",
+      options: [
+        "The client's Tailscale IP (100.x.x.x)",
+        "The subnet router's LAN IP (192.168.1.x)",
+        "The client's public IP",
+        "The coordination server's IP"
+      ],
+      correct: 1,
+      explanation: "SNAT rewrites the source to the subnet router's LAN IP by default."
+    }
+  ]}
+/>

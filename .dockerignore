@@ -1,0 +1,9 @@
+node_modules
+.next
+out
+.git
+*.md
+!TAILSCALE_MASTERY_GUIDE.md
+!TAILSCALE_MASTERY_PLAN.md
+.gitignore
+.dockerignore

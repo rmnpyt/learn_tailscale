@@ -1,0 +1,102 @@
+# Tags — Device Identity
+
+Tags separate device identity from user identity. A tagged device is owned by the tag, not by the user who authenticated it.
+
+## Why Tags Matter
+
+Without tags, every device is owned by the user who authenticated it. If that user leaves your organization:
+- Their devices are removed from the tailnet
+- All infrastructure assigned to those devices goes away
+- DNS names break, routes disappear
+
+Tags prevent this by tying device identity to the tag, not the person.
+
+## When to Use Tags
+
+| Scenario | Use Tags? | Why |
+|---|---|---|
+| Your personal laptop | No | You own it |
+| Production web server | **Yes** | Must survive employee departure |
+| CI/CD runner | **Yes** | Automated, headless |
+| Shared NAS | **Yes** | Multiple people need access |
+| Database server | **Yes** | Critical infrastructure |
+| Home lab server | Optional | Up to you |
+
+## How Tags Work
+
+### Defining Tag Owners
+
+```json
+{
+  "tagOwners": {
+    "tag:server": ["group:admin"],
+    "tag:web":    ["group:admin"],
+    "tag:ci":     ["group:dev"]
+  }
+}
+```
+
+Only `group:admin` members can create devices tagged `tag:server`. Tag owners control who can add devices with that tag.
+
+### Authenticating with a Tag
+
+```bash
+# Generate a tagged auth key in admin console
+# The auth key determines the tag — configured when you create it
+
+# Use it during setup
+sudo tailscale up --authkey=tskey-auth-xxxxx
+# The device is automatically tagged
+```
+
+### Using Tags in ACLs/Grants
+
+```json
+{
+  "grants": [
+    {
+      "src": ["group:dev"],
+      "dst": ["tag:server"],
+      "ip": ["22"]
+    }
+  ]
+}
+```
+
+Now only dev group members can SSH to tagged servers — regardless of who provisioned them.
+
+## Tag Best Practices
+
+1. **Tag all infrastructure devices** — servers, routers, CI runners, shared services
+2. **Use descriptive tag names** — `tag:web-server`, `tag:database`, `tag:monitoring`
+3. **Limit tag owners** — only senior/admin users should be able to tag devices
+4. **Combine with auth keys** — tagged auth keys for automated deployments
+
+<Quiz
+  phaseId="phase-4"
+  chapterSlug="tags"
+  questions={[
+    {
+      question: "What happens to a tagged device when the user who authenticated it leaves the organization?",
+      options: [
+        "The device is removed from the tailnet",
+        "The device stays because it's owned by the tag, not the user",
+        "The device continues until key expiry, then is removed",
+        "The device becomes owned by the last admin"
+      ],
+      correct: 1,
+      explanation: "Tagged devices are owned by the tag, not the user. They persist even if the user account is removed."
+    },
+    {
+      question: "Which devices should definitely be tagged?",
+      options: [
+        "Personal laptops",
+        "Production servers and infrastructure",
+        "Phone devices",
+        "Temporary test devices"
+      ],
+      correct: 1,
+      explanation: "All infrastructure devices (servers, CI runners, shared services) should be tagged to ensure they survive personnel changes."
+    }
+  ]}
+/>

@@ -1,0 +1,101 @@
+# Site-to-Site Networking
+
+Site-to-site connects **two or more entire networks** through their respective subnet routers. This is true Layer 3 routing between sites.
+
+## Architecture
+
+```
+Site A: 10.0.0.0/24
+        └── Subnet Router A (100.0.0.1)
+                │
+          Tailscale tunnel (direct)
+                │
+Site B: 192.168.1.0/24
+        └── Subnet Router B (100.0.0.2)
+```
+
+## Configuration
+
+### Subnet Router A (Site A)
+
+```bash
+tailscale up \
+  --advertise-routes=10.0.0.0/24 \
+  --snat-subnet-routes=false \
+  --accept-routes
+```
+
+### Subnet Router B (Site B)
+
+```bash
+tailscale up \
+  --advertise-routes=192.168.1.0/24 \
+  --snat-subnet-routes=false \
+  --accept-routes
+```
+
+### Key Detail: Disable SNAT
+
+`--snat-subnet-routes=false` is **essential** for site-to-site. Without it, traffic from Site A to Site B would appear as coming from Router A's LAN IP, not from the actual source device.
+
+With SNAT disabled:
+- Site A device at `10.0.0.50` sends to `192.168.1.100`
+- Router B sees source IP `10.0.0.50` (the actual device)
+- Router B can route the reply back correctly
+
+### ACLs for Site-to-Site
+
+```json
+{
+  "grants": [
+    {
+      "src": ["10.0.0.0/24"],
+      "dst": ["192.168.1.0/24"],
+      "ip": ["*:*"]
+    },
+    {
+      "src": ["192.168.1.0/24"],
+      "dst": ["10.0.0.0/24"],
+      "ip": ["*:*"]
+    }
+  ]
+}
+```
+
+### MSS Clamping
+
+Add this to each subnet router to avoid MTU issues:
+
+```bash
+iptables -t mangle -A FORWARD -o tailscale0 -p tcp --tcp-flags SYN,RST SYN \
+  -j TCPMSS --clamp-mss-to-pmtu
+```
+
+<Quiz
+  phaseId="phase-2"
+  chapterSlug="site-to-site"
+  questions={[
+    {
+      question: "What flag is essential for site-to-site networking and why?",
+      options: [
+        "--advertise-exit-node — to route all traffic",
+        "--snat-subnet-routes=false — to preserve original source IPs",
+        "--accept-dns — for cross-site name resolution",
+        "--ssh — for management access"
+      ],
+      correct: 1,
+      explanation: "SNAT must be disabled so the destination site sees the original source IP, not the subnet router's IP."
+    },
+    {
+      question: "Where should the ACL grants for site-to-site include?",
+      options: [
+        "User email addresses",
+        "The subnet CIDRs (10.0.0.0/24, 192.168.1.0/24)",
+        "The Tailscale IPs of the routers",
+        "The public IPs of both sites"
+      ],
+      correct: 1,
+      explanation: "Grants should reference the subnet CIDRs so traffic from any device on those subnets is allowed."
+    }
+  ]}
+/>

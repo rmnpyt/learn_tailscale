@@ -1,0 +1,74 @@
+# What Is a Network?
+
+Before we dive into Tailscale, let's establish a solid foundation by understanding how computer networks work at a basic level.
+
+## The Big Idea
+
+A **computer network** is simply two or more devices connected so they can exchange data. The internet is the largest example — a global network of networks.
+
+### LAN vs. WAN
+
+| Type | Range | Example |
+|---|---|---|
+| **LAN** (Local Area Network) | Single building/home | Your home Wi-Fi with laptop, phone, printer |
+| **WAN** (Wide Area Network) | City/country/global | The internet |
+
+Your home router creates a LAN. Your ISP connects your LAN to the WAN (internet).
+
+## IP Addresses
+
+Every device on a network needs a unique address — an **IP address**.
+
+### IPv4
+
+The most common format: four numbers separated by dots, each 0-255.
+
+```
+192.168.1.1
+10.0.0.5
+172.16.0.100
+```
+
+### Public vs. Private IPs
+
+| Type | Range | Who can reach it? |
+|---|---|---|
+| **Public** | Assigned by ISP | Anyone on the internet |
+| **Private** | 10.x.x.x, 172.16-31.x.x, 192.168.x.x | Only within your LAN |
+
+Your router has a **public IP** on its WAN side and a **private IP** on its LAN side. Devices on your LAN use private IPs and share the single public IP through NAT.
+
+## How Devices Communicate
+
+When your laptop (192.168.1.50) wants to visit a website (93.184.216.34):
+
+```
+Laptop:       I want to talk to 93.184.216.34:80
+Router:       I'll send this to the internet, and remember to send the reply back to you
+Website:      Here's the webpage
+Router:       This reply is for 192.168.1.50 — here you go
+Laptop:       Thanks!
+```
+
+## Key Takeaway
+
+Tailscale creates a **virtual network** on top of the physical network. Each device gets a Tailscale IP address that works regardless of whether it's on your home LAN, a coffee shop Wi-Fi, or a cloud data center.
+
+<Quiz
+  phaseId="phase-0"
+  chapterSlug="what-is-a-network"
+  questions={[
+    {
+      question: "What range of IP addresses are considered private (not routable on the internet)?",
+      options: ["1.1.1.0/24", "192.168.0.0/16", "8.8.8.0/24", "203.0.113.0/24"],
+      correct: 1,
+      explanation: "192.168.x.x is a private range reserved for local networks. The others are public IPs."
+    },
+    {
+      question: "What does LAN stand for?",
+      options: ["Large Area Network", "Local Area Network", "Logical Access Node", "Long-range Asynchronous Network"],
+      correct: 1,
+      explanation: "LAN = Local Area Network — a network confined to a single building or home."
+    }
+  ]}
+/>

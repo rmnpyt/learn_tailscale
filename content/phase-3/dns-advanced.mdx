@@ -1,0 +1,85 @@
+# DNS + Subnets + Exit Nodes
+
+These three features interact in important ways. Understanding these interactions prevents confusing behavior.
+
+## DNS + Subnet Routing
+
+When you have both subnet routing and DNS configured, the complete resolution flow works like this:
+
+```
+1. Application does: ping nas-01
+2. Tailscale DNS proxy appends search domains:
+   → nas-01.your-tailnet.ts.net (MagicDNS) → 100.0.0.5
+   → nas-01.home.lab (split DNS) → 192.168.1.50 (via subnet route)
+
+Result: both resolve, but the application chooses which to use
+```
+
+### Configuring for Your NAS with TLS
+
+```json
+{
+  "dns": {
+    "nameservers": ["1.1.1.1"],
+    "restrictedNameservers": {
+      "home.lab": ["192.168.1.1"]
+    },
+    "searchDomains": ["home.lab"]
+  }
+}
+```
+
+Now:
+- `https://nas-01.home.lab` resolves to `192.168.1.50` (LAN IP)
+- Your LAN's internal DNS handles the resolution
+- The NAS's TLS certificate for `nas-01.home.lab` validates correctly
+
+## DNS + Exit Nodes
+
+By default, when you use an exit node, **all DNS queries** are forwarded through the exit node's DNS resolver, bypassing your split DNS and global nameserver configuration.
+
+To override this per nameserver:
+1. Admin console → DNS → Nameservers
+2. Edit the nameserver → Enable **Use with exit node**
+3. Save
+
+This keeps local DNS resolution working even when your internet traffic goes through the exit node. Useful for:
+- Accessing internal resources while appearing to be in another region
+- Using local Pi-hole while routing traffic through a VPN
+
+## Summary
+
+| Scenario | DNS Behavior |
+|---|---|
+| **Subnet routing only** | DNS resolves through your configured namespace |
+| **Exit node only** | DNS goes through the exit node's resolver |
+| **Both subnet + exit node** | DNS goes through exit node; configure per-nameserver override |
+
+<Quiz
+  phaseId="phase-3"
+  chapterSlug="dns-advanced"
+  questions={[
+    {
+      question: "What happens to DNS queries when you use an exit node by default?",
+      options: [
+        "They still go through your local DNS",
+        "They go through the exit node's DNS resolver",
+        "They are blocked for privacy",
+        "They use MagicDNS only"
+      ],
+      correct: 1,
+      explanation: "By default, all DNS queries are forwarded through the exit node's DNS resolver."
+    },
+    {
+      question: "How do you keep local DNS resolution working while using an exit node?",
+      options: [
+        "Disable DNS on the exit node",
+        "Enable 'Use with exit node' on specific nameservers",
+        "Use --exit-node-allow-dns flag",
+        "Configure two DNS servers"
+      ],
+      correct: 1,
+      explanation: "In the admin console, you can mark specific nameservers to be used even when an exit node is active."
+    }
+  ]}
+/>

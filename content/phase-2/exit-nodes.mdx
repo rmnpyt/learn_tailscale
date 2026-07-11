@@ -1,0 +1,93 @@
+# Exit Nodes
+
+An exit node routes all your internet traffic through another Tailscale node. Think of it as a VPN-style privacy solution built into Tailscale.
+
+## Exit Node vs. Subnet Router
+
+| | Subnet Router | Exit Node |
+|---|---|---|
+| **Routes** | Specific subnets (`192.168.1.0/24`) | **All** internet traffic (`0.0.0.0/0`, `::/0`) |
+| **Use case** | Access internal services remotely | Privacy, geolocation spoofing |
+| **Configuration** | `--advertise-routes` | `--advertise-exit-node` |
+| **Approval** | Routes must be approved individually | Must be approved as exit node |
+
+An exit node is conceptually a subnet router that advertises the **default route** — traffic to anything not in your tailnet or LAN goes through the exit node.
+
+## Setting Up an Exit Node
+
+### On the Exit Node
+
+```bash
+# Advertise as exit node
+sudo tailscale set --advertise-exit-node
+
+# Enable IP forwarding (if not already done)
+echo 'net.ipv4.ip_forward = 1' | sudo tee -a /etc/sysctl.d/99-tailscale.conf
+sudo sysctl -p /etc/sysctl.d/99-tailscale.conf
+```
+
+**Approve in admin console:** Machines → edit route settings → **Use as exit node**.
+
+### On a Client
+
+```bash
+# Use a specific exit node
+sudo tailscale set --exit-node=<exit-node-tailscale-ip>
+
+# Allow LAN traffic while using exit node
+sudo tailscale set --exit-node=<ip> --exit-node-allow-lan-access=true
+
+# Stop using exit node
+sudo tailscale set --exit-node=
+```
+
+## ACLs for Exit Nodes
+
+To allow a user or group to use exit nodes, grant access to `autogroup:internet`:
+
+```json
+{
+  "grants": [
+    {
+      "src": ["group:developer"],
+      "dst": ["autogroup:internet"],
+      "ip": ["*:*"]
+    }
+  ]
+}
+```
+
+<div class="warning">
+<strong>Common mistake:</strong> Adding the exit node device itself as the destination. That only permits connecting <em>to</em> the exit node (e.g., SSH). The correct destination for exit node usage is <code>autogroup:internet</code>.
+</div>
+
+## When to Use an Exit Node
+
+- **Privacy:** Route traffic through a VPS or home connection to mask your IP
+- **Geolocation:** Appear to be in a different city/country
+- **Public Wi-Fi security:** Encrypt all traffic even on untrusted networks
+- **Bypass content restrictions:** Access region-locked content through your home connection
+
+<Quiz
+  phaseId="phase-2"
+  chapterSlug="exit-nodes"
+  questions={[
+    {
+      question: "What routes does an exit node advertise compared to a subnet router?",
+      options: [
+        "The same — there's no difference",
+        "Exit node: 0.0.0.0/0 (all traffic); Subnet router: specific CIDRs",
+        "Exit node only routes UDP traffic",
+        "Exit node routes backward (internet → LAN)"
+      ],
+      correct: 1,
+      explanation: "An exit node advertises the default route (0.0.0.0/0), routing all internet traffic through it."
+    },
+    {
+      question: "What's the correct ACL destination for allowing exit node usage?",
+      options: ["tag:exit-node", "autogroup:internet", "*:*", "group:admin"],
+      correct: 1,
+      explanation: "The destination for exit node access is autogroup:internet, not the exit node device itself."
+    }
+  ]}
+/>

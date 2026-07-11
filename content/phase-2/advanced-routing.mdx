@@ -1,0 +1,73 @@
+# Multiple & Overlapping Subnets
+
+Once you master basic subnet routing, you'll inevitably encounter more complex scenarios.
+
+## Advertising Multiple Subnets
+
+```bash
+# Separate with commas, no spaces
+tailscale set --advertise-routes=192.168.1.0/24,172.17.0.0/16,10.0.0.0/24
+```
+
+Each subnet is evaluated independently. Clients receive all approved routes and use **longest prefix matching** to choose the correct path.
+
+## Longest Prefix Match (LPM)
+
+When multiple routes overlap, the most specific (largest prefix length) wins:
+
+| Advertised Routes | Destination | Selected Route |
+|---|---|---|
+| A: `10.0.0.0/16`, B: `10.0.0.0/24` | `10.0.0.1` | **B** (/24 is more specific) |
+| A: `10.0.0.0/16`, B: `10.0.0.0/24` | `10.0.1.1` | **A** (only /16 matches) |
+| A: `192.168.1.0/24`, C: `192.168.1.0/24` | `192.168.1.50` | Lowest-latency node |
+
+<div class="warning">
+Tailscale does <strong>not</strong> fall back to a broader route when a more-specific router goes offline. An offline router cannot withdraw its route advertisement.
+</div>
+
+## Overlapping Subnets
+
+**The problem:** Two locations both use `192.168.1.0/24`. If both advertise this route, Tailscale clients won't know which router to use.
+
+**Solutions (ordered from best to worst):**
+
+### 1. Renumber One Network
+
+Change one site to use a different subnet (e.g., `10.0.0.0/24`). This is the cleanest solution.
+
+### 2. 4via6 Subnet Routing
+
+Tailscale can encode IPv4 subnets into IPv6 addresses, allowing overlapping ranges to coexist:
+
+```
+Site A: fd7a:115c:a1e0:ab12:1::/80   (encodes 192.168.1.0/24)
+Site B: fd7a:115c:a1e0:ab12:2::/80   (encodes 192.168.1.0/24)
+```
+
+```bash
+# On the subnet router
+sudo tailscale set --advertise-routes=fd7a:115c:a1e0::/80
+```
+
+### 3. NAT at the Router
+
+Use iptables/nftables on the subnet router to translate overlapping ranges. Fragile and hard to debug.
+
+<Quiz
+  phaseId="phase-2"
+  chapterSlug="advanced-routing"
+  questions={[
+    {
+      question: "What algorithm does Tailscale use when multiple routes overlap?",
+      options: ["Round-robin", "Longest prefix match", "Random selection", "First-come-first-served"],
+      correct: 1,
+      explanation: "Tailscale uses longest prefix matching (LPM) — the most specific route always wins."
+    },
+    {
+      question: "What happens to Tailscale's recommended fix for overlapping subnets?",
+      options: ["Use NAT on one side", "Enable DERP relay", "Renumber one network", "Use --force-overlap flag"],
+      correct: 2,
+      explanation: "Renumbering one network is the cleanest solution. 4via6 is an alternative but adds complexity."
+    }
+  ]}
+/>

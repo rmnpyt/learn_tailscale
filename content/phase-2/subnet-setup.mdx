@@ -1,0 +1,100 @@
+# Setting Up a Subnet Router
+
+Let's set up a subnet router step by step.
+
+## Step 1: Install Tailscale
+
+```bash
+curl -fsSL https://tailscale.com/install.sh | sh
+```
+
+## Step 2: Enable IP Forwarding
+
+This is the **single most common cause** of subnet routing failures. Without it, the Linux kernel drops packets that aren't destined for the local machine.
+
+```bash
+echo 'net.ipv4.ip_forward = 1' | sudo tee -a /etc/sysctl.d/99-tailscale.conf
+echo 'net.ipv6.conf.all.forwarding = 1' | sudo tee -a /etc/sysctl.d/99-tailscale.conf
+sudo sysctl -p /etc/sysctl.d/99-tailscale.conf
+
+# Verify:
+cat /proc/sys/net/ipv4/ip_forward
+# Should output: 1
+```
+
+<div class="warning">
+<strong>If using firewalld:</strong> You may need to allow masquerading:
+<CodeBlock code="firewall-cmd --permanent --add-masquerade" language="bash" />
+</div>
+
+## Step 3: Advertise Routes
+
+```bash
+# Single subnet
+sudo tailscale set --advertise-routes=192.168.1.0/24
+
+# Multiple subnets (comma-separated)
+sudo tailscale set --advertise-routes=192.168.1.0/24,172.17.0.0/16,10.0.0.0/24
+```
+
+## Step 4: Approve Routes in Admin Console
+
+Routes are **not active by default** — you must approve them. This is a security precaution.
+
+1. Go to https://login.tailscale.com/admin/machines
+2. Filter with `property:subnet` to find subnet routers
+3. Click the machine → **Subnets** → **Edit** → approve routes
+
+Or use **autoApprovers** in your policy file for automated approval:
+
+```json
+{
+  "autoApprovers": {
+    "routes": {
+      "192.168.1.0/24": ["admin@example.com"]
+    }
+  }
+}
+```
+
+## Step 5: Configure Clients
+
+On every client that needs to reach the subnet:
+
+```bash
+tailscale set --accept-routes=true
+```
+
+<div class="key-insight">
+<strong>Platform note:</strong> Android, iOS, macOS, tvOS, and Windows accept advertised routes automatically. Only Linux needs the explicit <code>--accept-routes</code> flag.
+</div>
+
+## Verification
+
+```bash
+# On the subnet router — check your advertised routes
+tailscale debug routes
+
+# On a remote client — verify you can reach LAN devices
+ping 192.168.1.50
+# Should work if routes are approved and accepted
+```
+
+<Quiz
+  phaseId="phase-2"
+  chapterSlug="subnet-setup"
+  questions={[
+    {
+      question: "What is the most common cause of subnet routing failure?",
+      options: ["Wrong auth key", "IP forwarding not enabled", "Firewall blocking port 443", "DNS misconfiguration"],
+      correct: 1,
+      explanation: "IP forwarding (net.ipv4.ip_forward = 1) is the most commonly missed step. Without it, the kernel drops forwarded packets."
+    },
+    {
+      question: "Are advertised routes active immediately after you run tailscale set --advertise-routes?",
+      options: ["Yes, they work right away", "No, they must be approved in the admin console first", "Only if you restart Tailscale", "Only on Linux"],
+      correct: 1,
+      explanation: "Routes must be approved in the admin console as a security measure. They're not active by default."
+    }
+  ]}
+/>

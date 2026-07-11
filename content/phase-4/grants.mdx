@@ -1,0 +1,110 @@
+# Grants — The Modern Syntax
+
+Grants are the newer, more capable access control syntax. Migrate to grants for new deployments.
+
+## Why Grants?
+
+Grants improve on ACLs with:
+- Support for subnet CIDRs in rules
+- Simpler `ip` field (instead of embedding ports in the destination)
+- Cleaner syntax for exit node access (`autogroup:internet`)
+- Better testability
+
+## Basic Grant Structure
+
+```json
+{
+  "groups": {
+    "group:admin": ["admin@example.com"],
+    "group:dev": ["alice@example.com"]
+  },
+  "tagOwners": {
+    "tag:server": ["group:admin"]
+  },
+  "grants": [
+    {
+      "src": ["group:admin"],
+      "dst": ["*"],
+      "ip": ["*:*"]
+    },
+    {
+      "src": ["group:dev"],
+      "dst": ["tag:server"],
+      "ip": ["22"]
+    }
+  ]
+}
+```
+
+## Key Differences from ACLs
+
+| Aspect | ACLs (Legacy) | Grants (Modern) |
+|---|---|---|
+| Ports | Embedded in destination (`tag:server:22`) | Separate `ip` field |
+| Subnets | Limited support | Full CIDR support |
+| Exit nodes | Special handling | `autogroup:internet` |
+| Tests | Limited | Built-in test framework |
+
+## Advanced Grant Examples
+
+### Subnet Access
+
+```json
+{
+  "src": ["group:dev", "192.168.1.0/24"],
+  "dst": ["10.0.0.0/24"],
+  "ip": ["*:*"]
+}
+```
+
+This allows both dev group members and devices on the 192.168.1.x subnet to access the 10.0.0.x subnet.
+
+### Exit Node Access
+
+```json
+{
+  "src": ["group:dev"],
+  "dst": ["autogroup:internet"],
+  "ip": ["*:*"]
+}
+```
+
+This allows dev group members to use exit nodes. The destination `autogroup:internet` represents all internet traffic.
+
+### Port and Protocol Specifications
+
+```
+"ip": ["*:*"]                    # All IP protocols, all ports
+"ip": ["22"]                     # TCP port 22
+"ip": ["tcp:80"]                 # Explicit TCP on port 80
+"ip": ["443"]                    # TCP port 443
+```
+
+<Quiz
+  phaseId="phase-4"
+  chapterSlug="grants"
+  questions={[
+    {
+      question: "What is 'autogroup:internet' used for in grants?",
+      options: [
+        "Allowing internet access to devices",
+        "Allowing users to use exit nodes",
+        "Allowing DNS queries to public resolvers",
+        "Allowing Tailscale to access updates"
+      ],
+      correct: 1,
+      explanation: "autogroup:internet in the destination field allows users to route traffic through exit nodes."
+    },
+    {
+      question: "In grants, where do you specify which port is allowed?",
+      options: [
+        "In the destination string (e.g., tag:server:22)",
+        "In the ip field (e.g., 'ip': ['22'])",
+        "In a separate port field",
+        "In the action field"
+      ],
+      correct: 1,
+      explanation: "Grants use a separate 'ip' field for port/protocol specifications, unlike legacy ACLs where ports are embedded in the destination."
+    }
+  ]}
+/>

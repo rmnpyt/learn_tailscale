@@ -1,0 +1,123 @@
+# Testing ACLs & Grants
+
+Before deploying access control changes to production, test them thoroughly.
+
+## The Policy Tester
+
+The admin console has a built-in policy tester:
+
+1. Go to **Access controls** in the admin console
+2. Click the **Test** tab
+3. Enter a source, destination, and port
+4. Click **Test** — it shows whether the traffic is allowed or denied
+
+## Test Suites
+
+You can define automated tests directly in your policy file:
+
+```json
+{
+  "tests": [
+    {
+      "src": "alice@example.com",
+      "accept": ["tag:server:22"],
+      "deny": ["tag:server:3306"]
+    },
+    {
+      "src": "charlie@example.com",
+      "deny": ["tag:server:3306", "tag:db:*"]
+    }
+  ]
+}
+```
+
+### Running Tests
+
+Tests run automatically when you save your policy in the admin console. Any failures are reported immediately.
+
+## Testing Methodology
+
+### 1. Test Happy Paths First
+
+Verify that legitimate traffic works:
+
+```json
+{
+  "tests": [
+    {
+      "src": "alice@example.com",
+      "accept": ["tag:server:22", "tag:web:443"]
+    }
+  ]
+}
+```
+
+### 2. Test Denials
+
+Verify that blocked traffic is rejected:
+
+```json
+{
+  "tests": [
+    {
+      "src": "intern@example.com",
+      "deny": ["tag:server:22", "tag:db:*"]
+    }
+  ]
+}
+```
+
+### 3. Test Edge Cases
+
+```json
+{
+  "tests": [
+    {
+      "src": "unknown-user@example.com",
+      "deny": ["*:*"]
+    }
+  ]
+}
+```
+
+## Real-World Testing Checklist
+
+- [ ] Each user group can reach what they need
+- [ ] No group can reach what they shouldn't
+- [ ] Exit node access is correct
+- [ ] Subnet route access is correct
+- [ ] Untagged devices behave as expected
+- [ ] Unknown users are denied everything
+
+<div class="key-insight">
+Good ACL tests are like unit tests for your network security. Spend time on them — they catch mistakes before they become security incidents.
+</div>
+
+<Quiz
+  phaseId="phase-4"
+  chapterSlug="testing-acls"
+  questions={[
+    {
+      question: "Where can you run ACL tests in Tailscale?",
+      options: [
+        "In the tailscale CLI only",
+        "In the admin console's policy tester",
+        "By pinging nodes",
+        "From a third-party tool"
+      ],
+      correct: 1,
+      explanation: "Tests run in the admin console's policy tester, either interactively or as defined test suites in the policy file."
+    },
+    {
+      question: "What should you test first when validating ACLs?",
+      options: [
+        "Edge cases with unknown users",
+        "Happy paths — legitimate traffic",
+        "Random port scans",
+        "Bandwidth limits"
+      ],
+      correct: 1,
+      explanation: "Always test happy paths first — verify that legitimate users can reach what they need."
+    }
+  ]}
+/>

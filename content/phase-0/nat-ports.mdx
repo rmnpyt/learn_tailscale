@@ -1,0 +1,79 @@
+# NAT, Ports & Firewalls
+
+Understanding NAT and ports is essential to understanding why Tailscale needs things like STUN, ICE, and DERP relays.
+
+## Ports
+
+A **port** is like an apartment number in a building. The IP address gets you to the building, the port gets you to the right apartment.
+
+```
+93.184.216.34:80
+│              │
+│              └── Port 80 (HTTP)
+│
+└── IP address (website)
+```
+
+| Port Range | Type | Examples |
+|---|---|---|
+| 1-1023 | **Well-known** | 22 (SSH), 80 (HTTP), 443 (HTTPS) |
+| 1024-49151 | **Registered** | 3306 (MySQL), 5432 (PostgreSQL) |
+| 49152-65535 | **Dynamic/Ephemeral** | Random client-side ports |
+
+Tailscale uses **UDP port 41641** for WireGuard traffic. When this port is blocked, direct connections fail (and DERP relays take over).
+
+## NAT (Network Address Translation)
+
+NAT is how your home router lets 10 devices share a single public IP address.
+
+### How NAT Works
+
+```
+Your laptop (192.168.1.50:40000) wants to reach google.com (142.250.80.46:443)
+
+1. Laptop sends packet:
+   Source: 192.168.1.50:40000  →  Dest: 142.250.80.46:443
+
+2. Router rewrites it:
+   Source: 203.0.113.5:55000   →  Dest: 142.250.80.46:443
+   (Also remembers: 192.168.1.50:40000 ⇄ 203.0.113.5:55000)
+
+3. Google replies:
+   Source: 142.250.80.46:443   →  Dest: 203.0.113.5:55000
+
+4. Router looks up the mapping, rewrites:
+   Source: 142.250.80.46:443   →  Dest: 192.168.1.50:40000
+```
+
+### NAT Types (Why Tailscale Sometimes Needs Relays)
+
+| Type | Behavior | Tailscale Impact |
+|---|---|---|
+| **Cone/CGNAT** | Predictable port mapping | Direct connection usually works |
+| **Symmetric NAT** | Different port per destination | Direct connection often fails |
+| **Double NAT** | ISP + home router both NAT | DERP relay required |
+
+Tailscale handles this automatically — it uses STUN to discover your public endpoint and ICE to negotiate the best path. When direct fails, it falls back to DERP relays.
+
+<div class="warning">
+<strong>Common problem:</strong> If you're behind a corporate firewall or symmetric NAT, you'll see <code>via DERP</code> in <code>tailscale ping</code> output. This is normal and expected — DERP relays are encrypted and relatively fast.
+</div>
+
+<Quiz
+  phaseId="phase-0"
+  chapterSlug="nat-ports"
+  questions={[
+    {
+      question: "What UDP port does Tailscale use for WireGuard connections?",
+      options: ["51820", "41641", "443", "22"],
+      correct: 1,
+      explanation: "Tailscale uses UDP 41641 for WireGuard traffic. (51820 is the standard WireGuard port.)"
+    },
+    {
+      question: "What happens when direct NAT traversal fails?",
+      options: ["The connection fails entirely", "Tailscale falls back to a DERP relay", "Tailscale retries every 30 seconds", "The connection switches to TCP"],
+      correct: 1,
+      explanation: "Tailscale uses DERP relays as a fallback when direct UDP connections aren't possible."
+    }
+  ]}
+/>
